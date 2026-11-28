@@ -109,6 +109,14 @@
 <ul>
   <li><b>Type checking no longer crashes the analysis on a stale index</b> — a <code>.cr</code> file indexed by an older build of the plugin made the inspection read a method's AST off a stub that no longer matched, ending the highlighting pass with <code>UpToDateStubIndexMismatch: Stub count (14) doesn't match stubbed node length (25)</code></li>
   <li><b>Method stubs carry the signature, return type, receiver and header type</b> — analysis and completion answer from the stub instead of parsing the file, so a cross-file candidate costs no parse</li>
+  <li><b>A namespaced generic receiver keeps its type arguments</b> — the short name is trimmed at the class, not at the last <code>::</code> of the whole type, so a set of namespaced entities no longer collapses into <code>Entity)</code> and matches nothing</li>
+  <li><b>A hash literal with mixed value types renders its key type once</b> — the duplicate union <code>Hash(String | String, String | Int32)</code> was a type nothing could satisfy, so a valid literal was reported as a mismatch</li>
+  <li><b>A bare call takes its return type from its own file</b> — a same-named <code>: Nil</code> method in another library used to win the lookup, typing the variable <code>Nil</code> and mismatching every later use of it</li>
+  <li><b>A ternary is no longer typed as its condition</b> — when neither branch resolved, <code>flag(x) ? LIMIT : TABLE[0]</code> came out <code>Bool</code>; it now answers unknown, and a genuinely wrong branch is still reported</li>
+  <li><b>An unresolved dot-call is no longer typed as its receiver</b> — a <code>keys</code> call with no annotated return type anywhere reported the whole <code>Hash(String, String)</code> against an <code>Array(String)</code> parameter</li>
+  <li><b>A <code>NamedTuple</code> element access yields the member, not the record</b> — <code>target[:attempt]</code> reported the entire <code>NamedTuple(...)</code> against an <code>Int32</code> parameter</li>
+  <li><b>A <code>_f32</code>/<code>_f64</code> suffix inside a call no longer makes the whole call a float literal</b> — <code>Array(Float32).new(size, 0.0_f32)</code> was read as <code>Float64</code>, so the variable assigned from it lost its element type</li>
+  <li><b>A loop body's write is live when the loop condition reads it</b> — <code>cursor = start + needle.size</code> inside a loop whose condition uses <code>cursor</code> was reported as never used</li>
 </ul>
 <h3>1.4.0</h3>
 <ul>

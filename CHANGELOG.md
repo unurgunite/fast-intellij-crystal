@@ -308,9 +308,8 @@ All notable changes to Fast Crystal for JetBrains IDEs will be documented in thi
   in `macro_array_tail` (`ENV["B"]`); postfix modifier on multi-assign
   (`a, b = b, a if c`); `{{...}}*` splat params; unclosed-macro fallback
   rule (macro TEXT with `{{...}}` params). Ten regression goldens, all with
-  zero `PsiErrorElement`. Remaining `spec/helpers/string.cr` +
-  `syntax/parser.cr` are EOF-at-length artifacts proven pre-existing on the
-  pre-wave-10 HEAD. Details in `docs/reports/wave-10-grammar.md`.
+  zero `PsiErrorElement`. The two files still reporting are EOF-at-length
+  artifacts proven pre-existing on the pre-wave-10 HEAD. Details in `docs/reports/wave-10-grammar.md`.
 
 ### Added
 
@@ -480,7 +479,7 @@ All notable changes to Fast Crystal for JetBrains IDEs will be documented in thi
 
   - **`def Type.name(params) : ReturnType` with parens + return type now parses** — follow-up to the qualified-definitions fix above: `def Float64.new!(value) : Float64` still errored (`got ':'`). Root cause was PEG shadowing inside `method_name`: the bare `CONSTANT` alternative matched `Float64` before the longer `type_path DOT ...` alternative was tried, so the definition parsed as a method named `Float64` with `.new!(value)` swallowed as an implicit-object-call body, and the trailing ` : Float64` return annotation had nowhere to attach. The `type_path DOT ...` alternative now precedes bare `CONSTANT` (longer match first, per the PEG rule). `float.cr` went from 1 parse error to 0. New parser test `TypeReceiverDef` (type receivers, qualified `Foo::Bar`, bare uppercase `def Foo`, `def self.qux`).
 
-  - **Index stall fixed: ternary expressions no longer parse exponentially** — the 95-99% "Analyzing project" hang is gone at its root. `expression`/`bare_expression` each had three alternatives sharing one prefix (`or_expression [QUESTION [expression COLON expression]]`), so every expression node was parsed up to 3× (O(3^depth) on nesting). A 2.5KB hash-in-`do`-block-in-hash file (`catalyst`'s `formatters/json.cr`) took 191s to parse (whole catalyst index: 709s, laptop on fire); now 94ms. Single-alternative rules with an optional ternary tail; all 91 parser goldens unchanged (tree shape preserved).
+  - **Index stall fixed: ternary expressions no longer parse exponentially** — the 95-99% "Analyzing project" hang is gone at its root. `expression`/`bare_expression` each had three alternatives sharing one prefix (`or_expression [QUESTION [expression COLON expression]]`), so every expression node was parsed up to 3× (O(3^depth) on nesting). A 2.5KB file nesting a hash in a `do` block in a hash took 191s to parse, and the project index around it 709s; the same file now parses in 94ms. Single-alternative rules with an optional ternary tail; all 91 parser goldens unchanged (tree shape preserved).
 
   - **StackOverflowError in BackgroundHighlighter fixed (infinite type-inference recursion)** — opening `printer.cr` (and any file with a self-referential assignment like `x = x.to_s`) killed the highlighter/EDT with `resolveType → inferTypeList → inferFromAssignmentList → inferTypeFromExpressionList → resolveType → …`. The `depth` budget in `inferTypeList` never accumulated because every `resolveType` bridge call restarted at depth 0. `CrystalExpressionTypeResolver.resolveType` now carries a ThreadLocal recursion budget (bails to `null` past 16 levels); self/mutually-referential variables simply infer as unknown. Regression tests `testSelfReferentialAssignmentTerminates` / `testMutuallyReferentialAssignmentsTerminate`.
 
