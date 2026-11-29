@@ -341,11 +341,11 @@ object CrystalTypeCompatibility {
         var start = 0
         for (i in inner.indices) {
             when (inner[i]) {
-                '(' -> {
+                '(', '{' -> {
                     depth++
                 }
 
-                ')' -> {
+                ')', '}' -> {
                     depth--
                 }
 
