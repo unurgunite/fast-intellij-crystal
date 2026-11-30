@@ -106,7 +106,17 @@ class CrystalArgumentCountInspection : LocalInspectionTool() {
                 // used to be demanded from every unrelated `X.new`.
                 className?.let { CrystalNewConstructorCheck.candidatesFor(it, callExpr.project) }.orEmpty()
             } else {
-                CrystalOverloadEvaluator.findCandidateMethods(methodName, callExpr.project)
+                val candidates = CrystalOverloadEvaluator.findCandidateMethods(methodName, callExpr.project)
+                // A receiver-less bare call (`context "..." do`) can only bind to a
+                // top-level def or one in its own file — never to an instance method
+                // of an unrelated class. Matching every same-named method project-wide
+                // let an unrelated `def context : Context` (0 params) turn a valid DSL
+                // call into "expected at most 0, got 1".
+                if (hasNoReceiver(callExpr)) {
+                    candidates.filter { retainsForBareCall(it, callExpr) }
+                } else {
+                    candidates
+                }
             }
         if (methods.isEmpty()) return
 
@@ -513,3 +523,25 @@ private fun ownsDotCall(
         !receiverName.contains("::") &&
         method.containingFile?.virtualFile == callSite.containingFile?.virtualFile
 }
+
+/** True when no DOT token precedes the method's argument list (a bare call). */
+private fun hasNoReceiver(callExpr: PsiElement): Boolean {
+    var child = callExpr.firstChild
+    while (child != null) {
+        when {
+            child.node?.elementType == CrystalTypes.DOT -> return false
+            child is CrystalCallArgs || child is CrystalBareArgumentList -> return true
+            child.node?.elementType == CrystalTypes.LPAREN -> return true
+        }
+        child = child.nextSibling
+    }
+    return true
+}
+
+/** A bare call keeps top-level defs (ownerless) and defs declared in its own file. */
+private fun retainsForBareCall(
+    method: CrystalMethodDefinition,
+    callExpr: PsiElement,
+): Boolean =
+    CrystalMethodLookup.getEnclosingClassName(method) == null ||
+        method.containingFile?.virtualFile == callExpr.containingFile?.virtualFile
