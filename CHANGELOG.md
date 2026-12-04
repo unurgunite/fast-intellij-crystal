@@ -2,7 +2,31 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
-## [1.4.0] — Unreleased
+## [1.5.0] — Unreleased
+
+### Fixed
+
+- **A stale stub index crashed type checking with `UpToDateStubIndexMismatch`.** The inspection read a method's header off the PSI (`getTypePath()` goes through `PsiTreeUtil.getChildOfType`), which forces IntelliJ to build the AST of a stub-backed element. When the stored stub tree had been built by an older parser, that reconciliation failed and the whole highlighting pass ended with `Stub count (14) doesn't match stubbed node length (25)` — reported on `spec/support/fake_api_server.cr` of a real project. Two things were wrong: the 1.4.0 grammar rewrites (heredoc pairing, bare-call arguments, `record(` lexing) move or drop methods inside a mis-parsed file, and the stub version stayed at 4, so indexes built by those builds were never discarded; and the lookups had drifted away from their own rule of never touching the AST for a StubIndex hit (`getEnclosingClassName` was stub-only, then the `def Type.new` reopening fix read `typePath` off the AST again). The stub version is now 5, which discards stale stub trees and rebuilds them with the current parser.
+
+- **A method's signature, return type, receiver and header type now live in its stub.** `getParameterSignature`, `getReturnType` and `isStaticMethod` each loaded the method's AST, so any `StubIndex` hit on a file whose stub tree disagreed with its text threw the same assertion from a different frame — fixing only the reported one left the inspection reproducible. All four facts are written at index time and read back from the stub, which also removes a parse from the cross-file path: checking `.new` arguments and completing a project method no longer materializes the candidate's tree.
+
+- **A parameterised receiver lost its generic arguments when the class name was trimmed.** Receiver names are cut down to their short form so an unqualified namespace still matches, but the cut was made on the last `::` of the whole rendered type, so generic arguments were pressed through the same trim: a set of namespaced entities collapsed into `Entity)` — a name no class answers to, with a stray closing paren attached. The trimmed name then matched nothing and the call was typed from an unrelated definition, which surfaced as a mismatch on the enclosing argument. Only the head before the first `(` is trimmed now, and generic arguments keep whatever namespace they were written with.
+
+- **A hash literal whose values differed in type rendered its key type twice.** Entry types are collected per slot and joined into a union when they disagree, so `{"a" => "b", "c" => 10}` became `Hash(String | String, String | Int32)`: a duplicate union in the key slot is a type nothing can satisfy, so a literal that a `Hash(String, String | Int32)` parameter accepts was reported as a mismatch. Each slot now lists an entry type once.
+
+- **A bare call could take its return type from an unrelated file.** A call whose name exists in the call's own file and also as an unrelated definition elsewhere resolved by project-wide name lookup, which answered with whichever annotated definition came first: a helper returning `String` in the calling file was shadowed by a same-named `: Nil` method in another library, the assigned variable was typed `Nil`, and every later use of it mismatched. A definition in the call's own file now wins; a name that only exists elsewhere is still resolved as before, and a name that is genuinely ambiguous across files is left unknown rather than guessed.
+
+- **A ternary was typed as its condition.** When neither branch could be resolved, the expression resolver descended to the ternary's first child, which is the condition, so `flag(x) ? LIMIT : TABLE[0]` came out `Bool` and mismatched the `String` parameter it was passed to. A ternary whose branches do not resolve now answers unknown, and a ternary with one wrong branch still reports that mismatch.
+
+- **An unresolved dot-call was typed as its receiver.** A method with no annotated return type anywhere in the index — a hash's `keys`, for instance — left the call unresolved, and the compound fallback then descended to the receiver, so the whole `Hash(String, String)` was reported against an `Array(String)` parameter. An unresolvable dot-call now answers unknown instead, while fixed shapes (`size` → `Int32`) and fixed conversions (`to_s` → `String`) keep their types.
+
+- **A `NamedTuple` element access reported the whole record.** `target[:attempt]` returned `NamedTuple(attempt: Int32, ...)`, so passing the member to an `Int32` parameter was reported as a mismatch whose `got` type was the entire struct. A symbol index now selects the member's declared type; an integer index into a record is not handled yet and is documented as such rather than guessed.
+
+- **A `_f32` or `_f64` suffix anywhere inside a call marked the whole call a float literal.** The literal check searched the expression text for the suffix instead of matching a number, so `Array(Float32).new(size, 0.0_f32)` was itself read as a Float64 literal and the variable assigned from it became Float64 — although the expression resolver answered `Array(Float32)` for the same call, and the same constructor with a single argument typed correctly. Suffixed literals are matched as whole numbers now, so a real `0.0_f32` stays Float32 and a call that merely contains one is no longer a literal.
+
+- **A variable written in a loop body and read by the loop condition was reported unused.** Reads were modelled for blocks and procs — both of which may run zero times, so their bodies count as reads — but a `while`/`until` condition is re-evaluated after the body, which makes a body write read on the next iteration: `cursor = start + needle.size` inside `while start = script.index(needle, cursor)` is consumed by the next pass. The dataflow now treats a body write whose name the loop condition reads as live, while a write the condition never reads is still reported.
+
+## [1.4.0] — 2026-11-19
 
 ### Fixed
 
@@ -284,9 +308,8 @@ All notable changes to Fast Crystal for JetBrains IDEs will be documented in thi
   in `macro_array_tail` (`ENV["B"]`); postfix modifier on multi-assign
   (`a, b = b, a if c`); `{{...}}*` splat params; unclosed-macro fallback
   rule (macro TEXT with `{{...}}` params). Ten regression goldens, all with
-  zero `PsiErrorElement`. Remaining `spec/helpers/string.cr` +
-  `syntax/parser.cr` are EOF-at-length artifacts proven pre-existing on the
-  pre-wave-10 HEAD. Details in `docs/reports/wave-10-grammar.md`.
+  zero `PsiErrorElement`. The two files still reporting are EOF-at-length
+  artifacts proven pre-existing on the pre-wave-10 HEAD. Details in `docs/reports/wave-10-grammar.md`.
 
 ### Added
 
@@ -456,7 +479,7 @@ All notable changes to Fast Crystal for JetBrains IDEs will be documented in thi
 
   - **`def Type.name(params) : ReturnType` with parens + return type now parses** — follow-up to the qualified-definitions fix above: `def Float64.new!(value) : Float64` still errored (`got ':'`). Root cause was PEG shadowing inside `method_name`: the bare `CONSTANT` alternative matched `Float64` before the longer `type_path DOT ...` alternative was tried, so the definition parsed as a method named `Float64` with `.new!(value)` swallowed as an implicit-object-call body, and the trailing ` : Float64` return annotation had nowhere to attach. The `type_path DOT ...` alternative now precedes bare `CONSTANT` (longer match first, per the PEG rule). `float.cr` went from 1 parse error to 0. New parser test `TypeReceiverDef` (type receivers, qualified `Foo::Bar`, bare uppercase `def Foo`, `def self.qux`).
 
-  - **Index stall fixed: ternary expressions no longer parse exponentially** — the 95-99% "Analyzing project" hang is gone at its root. `expression`/`bare_expression` each had three alternatives sharing one prefix (`or_expression [QUESTION [expression COLON expression]]`), so every expression node was parsed up to 3× (O(3^depth) on nesting). A 2.5KB hash-in-`do`-block-in-hash file (`catalyst`'s `formatters/json.cr`) took 191s to parse (whole catalyst index: 709s, laptop on fire); now 94ms. Single-alternative rules with an optional ternary tail; all 91 parser goldens unchanged (tree shape preserved).
+  - **Index stall fixed: ternary expressions no longer parse exponentially** — the 95-99% "Analyzing project" hang is gone at its root. `expression`/`bare_expression` each had three alternatives sharing one prefix (`or_expression [QUESTION [expression COLON expression]]`), so every expression node was parsed up to 3× (O(3^depth) on nesting). A 2.5KB file nesting a hash in a `do` block in a hash took 191s to parse, and the project index around it 709s; the same file now parses in 94ms. Single-alternative rules with an optional ternary tail; all 91 parser goldens unchanged (tree shape preserved).
 
   - **StackOverflowError in BackgroundHighlighter fixed (infinite type-inference recursion)** — opening `printer.cr` (and any file with a self-referential assignment like `x = x.to_s`) killed the highlighter/EDT with `resolveType → inferTypeList → inferFromAssignmentList → inferTypeFromExpressionList → resolveType → …`. The `depth` budget in `inferTypeList` never accumulated because every `resolveType` bridge call restarted at depth 0. `CrystalExpressionTypeResolver.resolveType` now carries a ThreadLocal recursion budget (bails to `null` past 16 levels); self/mutually-referential variables simply infer as unknown. Regression tests `testSelfReferentialAssignmentTerminates` / `testMutuallyReferentialAssignmentsTerminate`.
 

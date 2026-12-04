@@ -315,4 +315,15 @@ class CrystalTypeCompatibilityTest : TestCase() {
         assertTrue(compat("Array(Int32)", "Array(Int32)"))
         assertTrue(compat("String", "String)"))
     }
+
+    fun testTupleSugarInsideGenericIsAccepted() {
+        // `{String, Bool}` is sugar for `Tuple(String, Bool)`: a tuple literal
+        // resolves to `Tuple(String, Bool)`, and the parameter's `{…}` must not
+        // be split on its inner comma into bogus element types.
+        assertTrue(compat("Array(Tuple(String, Bool))", "Array({String, Bool})"))
+    }
+
+    fun testTupleSugarElementMismatchStillReported() {
+        assertFalse(compat("Array(Tuple(String, Int32))", "Array({String, Bool})"))
+    }
 }
