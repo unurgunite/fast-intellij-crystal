@@ -186,11 +186,28 @@ class CrystalTypeCheckLiteralsTest : BasePlatformTestCase() {
         myFixture.checkHighlighting()
     }
 
-    fun testHashLiteralShorthandNoError() {
+    /**
+     * `{a: 1}` is a NamedTuple, not a Hash — verified with the Crystal 1.22
+     * compiler (`expected argument #1 to 'foo' to be Hash(Symbol, Int32), not
+     * NamedTuple(a: Int32)`). Typing it as a Hash hid that mismatch.
+     */
+    fun testHashLiteralShorthandIsNamedTuple() {
         myFixture.configureByText(
             "test.cr",
             """
             def foo(h : Hash(Symbol, Int32))
+            end
+            foo(<error descr="Type mismatch: expected 'Hash(Symbol, Int32)', got 'NamedTuple(a: Int32)'">{a: 1}</error>)
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
+    fun testHashLiteralShorthandAsNamedTupleNoError() {
+        myFixture.configureByText(
+            "test.cr",
+            """
+            def foo(n : NamedTuple(a: Int32))
             end
             foo({a: 1})
             """.trimIndent(),
@@ -228,7 +245,7 @@ class CrystalTypeCheckLiteralsTest : BasePlatformTestCase() {
             """
             def foo(s : String)
             end
-            foo(<error descr="Type mismatch: expected 'String', got 'Hash(Symbol, Int32)'">{a: 1}</error>)
+            foo(<error descr="Type mismatch: expected 'String', got 'NamedTuple(a: Int32)'">{a: 1}</error>)
             """.trimIndent(),
         )
         myFixture.checkHighlighting()
