@@ -6,6 +6,7 @@ import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import io.github.unurgunite.crystal.psi.CrystalAssignment
+import io.github.unurgunite.crystal.psi.CrystalBareCommandExpression
 import io.github.unurgunite.crystal.psi.CrystalBlock
 import io.github.unurgunite.crystal.psi.CrystalMethodCallExpression
 import io.github.unurgunite.crystal.psi.CrystalMethodDefinition
@@ -225,6 +226,14 @@ internal object CrystalUnusedVarCollect {
         if (child is CrystalMethodCallExpression) {
             val methodNameNode = child.node.findChildByType(CrystalTypes.IDENTIFIER) ?: return
             references.add(ReferenceInfo(methodNameNode.text, methodNameNode.psi.textOffset))
+            return
+        }
+        // A paren-less command expression reads its callee: `a & mask` parses as
+        // a bare command whose `&`-argument is the mask, so `a` must count as a
+        // read or the variable looks unused. Same for any `name args` call.
+        if (child is CrystalBareCommandExpression) {
+            val calleeNode = child.node.findChildByType(CrystalTypes.IDENTIFIER) ?: return
+            references.add(ReferenceInfo(calleeNode.text, calleeNode.psi.textOffset))
         }
     }
 
