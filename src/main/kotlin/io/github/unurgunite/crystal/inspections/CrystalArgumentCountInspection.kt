@@ -454,11 +454,20 @@ private object CrystalNewConstructorCheck {
         params: List<io.github.unurgunite.crystal.type.CrystalParamLookup.ParamEntry>,
         arguments: List<CrystalCallArguments.ArgumentInfo>,
     ): Boolean {
-        val required = params.count { !it.hasDefault }
-        if (CrystalOverloadEvaluator.effectivePositionalCount(arguments) < required) return false
+        val positional = CrystalOverloadEvaluator.effectivePositionalCount(arguments)
+        val named = CrystalOverloadEvaluator.collectNamedArgNames(arguments)
+        // The `param` macro (Mosquito) always also generates `def initialize; end`,
+        // so a zero-argument `new` is valid even when every param is required.
+        // `Job.new.perform` raising at runtime is the documented shape.
+        if (positional == 0 && named.isEmpty()) return true
         val known = params.map { it.name }.toSet()
-        return CrystalOverloadEvaluator.collectNamedArgNames(arguments).all { it in known } &&
-            CrystalOverloadEvaluator.effectivePositionalCount(arguments) + known.size >= required
+        if (named.any { it !in known }) return false
+        // The generated constructor has no splat: more positionals than params is
+        // excess. (Only provided names count — not every declared param name.)
+        if (positional + named.size > params.size) return false
+        val requiredNames = params.filter { !it.hasDefault }.map { it.name }.toSet()
+        val satisfied = minOf(positional, requiredNames.size) + requiredNames.intersect(named).size
+        return satisfied >= requiredNames.size
     }
 
     /**
