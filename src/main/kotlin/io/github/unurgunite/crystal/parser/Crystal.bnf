@@ -1081,7 +1081,7 @@ private postfix_op ::= NLS DOT (AS | AS_QUESTION | IS_A) LPAREN type_reference R
                      // twice, going exponential on six-deep do-blocks.
                      | NLS dot_call_access
                      | namespace_access
-                     | LBRACKET NLS [range_argument_list] [assign_op NLS expression] RBRACKET [QUESTION !(NLS expression COLON)] index_assign_suffix?
+                     | LBRACKET NLS [range_argument_list] [assign_op NLS expression] NLS RBRACKET [QUESTION !(NLS expression COLON)] index_assign_suffix?
                      | NLS DOT (INSTANCE_VAR | CLASS_VAR)
                      | NLS DOT IDENTIFIER assign_op expression
 
@@ -1106,7 +1106,7 @@ private postfix_op ::= NLS DOT (AS | AS_QUESTION | IS_A) LPAREN type_reference R
 // and `a[b ? c]` (no COLON) fall through untouched (verified, goldens green).
 // No new PSI type: reuses expression nodes (the COLON/QUESTION tokens + two
 // expressions flatten like the `expression`-level ternary tail).
-private range_argument_list ::= range_argument (NLS COMMA NLS range_argument)*
+private range_argument_list ::= range_argument (NLS COMMA NLS range_argument)* [NLS COMMA]
 private range_argument ::= named_argument | index_ternary | range_expression !range_extends | argument
 // Guard: a bare range_expression match is only complete if NO expression-tower
 // operator follows that would extend it (`self[*foo(r, s) || return nil]?` —
@@ -1663,10 +1663,8 @@ private named_argument ::= (macro_interpolation | IDENTIFIER | keyword_as_record
 // plain values never start here, zero shape change elsewhere (goldens
 // confirm). No pin inside: fails cleanly with no input consumed when the
 // brace tail is absent.
-private named_brace_value ::= named_type_brace (hash_literal | tuple_literal | array_literal)
-                            | hash_literal
-                            | tuple_literal
-                            | array_literal
+private named_brace_value ::= named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+                            | (hash_literal | tuple_literal | array_literal) postfix_op*
 // Leading type path of a brace value: `HTTP::Headers`, `::Socket::Protocol`.
 // A named (non-private) rule would emit a duplicate PSI getter pair; inline.
 private named_type_brace ::= [DOUBLE_COLON] CONSTANT (DOUBLE_COLON CONSTANT)*
@@ -1894,7 +1892,7 @@ private bare_postfix_expression ::= bare_primary_expression bare_postfix_op*
 private bare_postfix_op ::= NLS DOT (AS | AS_QUESTION | IS_A) LPAREN type_reference RPAREN
                          | NLS dot_call_access
                          | namespace_access
-                         | LBRACKET NLS [range_argument_list] [assign_op NLS expression] RBRACKET [QUESTION !(NLS expression COLON)] index_assign_suffix?
+                         | LBRACKET NLS [range_argument_list] [assign_op NLS expression] NLS RBRACKET [QUESTION !(NLS expression COLON)] index_assign_suffix?
 
 // Bare primary: like primary but no blocks or method calls with bare args (to prevent ambiguity).
 // The nested-bare alternative (`exec new_request method, path, headers, body` —
