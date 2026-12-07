@@ -99,6 +99,13 @@ object CrystalExpressionTypeResolver {
         // which is the receiver, so `hash.keys` was typed as the whole
         // `Hash(String, String)` and mismatched every Array(String) parameter it
         // was passed to. Unknown must stay unknown.
+        // A ternary/operator anywhere down the precedence spine decides the
+        // type: a dot-call nested in a branch or operand must not win
+        // (`'-' == x.char_at(1) ? a[2..] : a[-1..]` is a String, not Char).
+        CrystalControlFlowTypeResolver.resolveCompoundShape(expr)?.let { return it }
+        if (CrystalControlFlowTypeResolver.holdsCompoundShape(expr)) {
+            return CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
+        }
         val dotCall = findDotCallDeep(expr) ?: return CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
         return resolveDotCallFragmentOf(dotCall)
     }
@@ -117,8 +124,7 @@ object CrystalExpressionTypeResolver {
             }
 
             expr is CrystalBareArgument -> {
-                CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
-                    ?: CrystalPsiUtils.firstSignificantChild(expr)?.let { resolveType(it) }
+                resolveBareArgumentValueOf(expr)
             }
 
             else -> {
@@ -317,6 +323,20 @@ internal fun receiverClassNameOf(receiver: PsiElement?): String? {
         }?.takeIf { it.isNotEmpty() }
 }
 
+/**
+ * Value of a bare (paren-less) argument wrapper: compound shape, then a
+ * DOT-call chain tail, then the first significant child. An unresolved
+ * dot-call stays unknown — descending would type `hash.keys` as the whole
+ * `Hash(String, String)`.
+ */
+private fun resolveBareArgumentValueOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
+    CrystalControlFlowTypeResolver.resolveCompoundShape(expr)?.let { return it }
+    if (CrystalControlFlowTypeResolver.holdsCompoundShape(expr)) return null
+    val dotCall = findDotCallDeep(expr)
+        ?: return CrystalPsiUtils.firstSignificantChild(expr)?.let { CrystalExpressionTypeResolver.resolveType(it) }
+    return resolveDotCallFragmentOf(dotCall)
+}
+
 /** Value inside an ARGUMENT shell, re-resolved (file-level: detekt budget). */
 private fun resolveArgumentValueOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
     val inner = expr.firstChild ?: return null
@@ -371,24 +391,15 @@ private fun isTransparentShell(child: PsiElement): Boolean =
         child is CrystalGroupedExpression
 
 /** Wrapper descent once fragments are ruled out (file-level: detekt budget). */
-private fun resolveWrapperInnerOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
-    if (expr is CrystalExpression) {
-        // DOT-call fragment first (`data.to_hash`): firstChild descent
-        // would take the bare receiver (`data` → PersonData) and lose the
-        // call's own return type. But ONLY the fragment resolves here —
-        // anything else (ternary, operators) falls through to composite's
-        // resolveCompoundExpression; descending here would steal the
-        // condition/left-operand type instead of computing the result.
-        findDotCallDeep(expr)?.let { dotCall ->
-            resolveDotCallFragmentOf(dotCall)?.let { return it }
-        }
-        return null
+private fun resolveWrapperInnerOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? =
+    when {
+        // Expressions are the composite path's business: it orders compound
+        // shape, DOT-call fragment and first-child descent. Resolving a
+        // fragment here ran before that ordering and stole a branch type.
+        expr is CrystalExpression -> null
+        expr is io.github.unurgunite.crystal.psi.CrystalArgument -> resolveArgumentValueOf(expr)
+        else -> resolveWrapperLeafOf(expr)
     }
-    if (expr is io.github.unurgunite.crystal.psi.CrystalArgument) {
-        return resolveArgumentValueOf(expr)
-    }
-    return resolveWrapperLeafOf(expr)
-}
 
 /** True when the subtree holds a `.to_json` call (word-boundary DOT form; file-level: detekt budget). */
 private fun hasToJsonCall(expr: PsiElement): Boolean {

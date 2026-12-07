@@ -33,6 +33,55 @@ class CrystalTernaryTypeTest : BasePlatformTestCase() {
         assertEquals(emptyList<String>(), found)
     }
 
+    /**
+     * The ternary's branches decide the type, not a dot-call inside the
+     * condition or a branch: `cond ? token[2..] : token[-1..]` is a String,
+     * but the deep fragment search returned `char_at`'s Char.
+     */
+    fun testTernaryWithDotCallsInConditionIsNotTypedAsTheCall() {
+        val found =
+            mismatchDescriptions(
+                """
+                class Thing
+                  def char_at(i : Int32) : Char
+                    'x'
+                  end
+                end
+
+                def take(s : String)
+                end
+
+                def check(token : String, thing : Thing)
+                  name = '-' == thing.char_at(1) ? token[2..] : token[-1..]
+                  take(name)
+                end
+                """,
+            )
+        assertEquals(emptyList<String>(), found)
+    }
+
+    /** A binary operator is never typed as a dot-call nested in its operands. */
+    fun testOperatorWithDotCallOperandKeepsItsOwnType() {
+        val found =
+            mismatchDescriptions(
+                """
+                class Thing
+                  def size : Int32
+                    1
+                  end
+                end
+
+                def take(b : Bool)
+                end
+
+                def check(thing : Thing)
+                  take(thing.size > 1)
+                end
+                """,
+            )
+        assertEquals(emptyList<String>(), found)
+    }
+
     fun testTernaryBranchMismatchIsStillReported() {
         val found =
             mismatchDescriptions(

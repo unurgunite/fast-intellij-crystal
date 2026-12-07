@@ -18,8 +18,35 @@ object CrystalControlFlowTypeResolver {
     // A binary operator needs at least 3 children: left operand, operator, right operand.
     private const val MIN_BINARY_OPERATOR_CHILDREN = 3
 
+    /** Every operator [resolveOperatorType] understands (see [holdsCompoundShape]). */
+    private val BINARY_OPERATORS =
+        setOf(
+            CrystalTypes.EQ, CrystalTypes.NEQ,
+            CrystalTypes.LT, CrystalTypes.LTE, CrystalTypes.GT, CrystalTypes.GTE,
+            CrystalTypes.SPACESHIP, CrystalTypes.CASE_EQ, CrystalTypes.MATCH_OP,
+            CrystalTypes.AND_AND, CrystalTypes.OR_OR,
+            CrystalTypes.PLUS, CrystalTypes.MINUS, CrystalTypes.STAR, CrystalTypes.SLASH,
+            CrystalTypes.DOUBLE_SLASH, CrystalTypes.PERCENT, CrystalTypes.DOUBLE_STAR,
+            CrystalTypes.DOTDOT, CrystalTypes.DOTDOTDOT,
+            CrystalTypes.AMPERSAND, CrystalTypes.PIPE, CrystalTypes.CARET,
+        )
+
     /** Ternary first (QUESTION always means ternary), then operators, then first child. */
     fun resolveCompoundExpression(expr: PsiElement): ResolvedType? {
+        resolveCompoundShape(expr)?.let { return it }
+        // A ternary is never typed by descending into its condition: unknown
+        // branches stay unknown (`flag(p) ? LIMIT : TABLE[0]` is not Bool).
+        if (findTernaryBranches(expr.node.getChildren(null)) != null) return null
+        return expr.firstChild?.let { resolveType(it) }
+    }
+
+    /**
+     * The compound part of [resolveCompoundExpression]: index access, ternary
+     * and binary operators — everything that decides the type WITHOUT
+     * descending into the first child. Callers that would otherwise steal an
+     * operand's type (a dot-call fragment nested in a branch) ask this first.
+     */
+    fun resolveCompoundShape(expr: PsiElement): ResolvedType? {
         val astChildren = expr.node.getChildren(null)
 
         // Index access `d["phone"]` / `d["phone"]?`: yields the collection's
@@ -37,12 +64,23 @@ object CrystalControlFlowTypeResolver {
         if (findTernaryBranches(astChildren) != null) return resolveTernary(astChildren)
 
         // Operator detection — binary operators like ==, +, etc.
-        val opResult = resolveOperatorType(astChildren)
-        if (opResult != null) return opResult
+        return resolveOperatorType(astChildren)
+    }
 
-        val firstChild = expr.firstChild
-        if (firstChild != null) return resolveType(firstChild)
-        return null
+    /**
+     * True when [expr] is a ternary or carries a binary operator, so its type
+     * is decided by [resolveCompoundShape] — never by a dot-call nested in one
+     * of its operands (`a == x.b ? y.c : z` is not `Char`).
+     */
+    fun holdsCompoundShape(expr: PsiElement): Boolean {
+        val astChildren = expr.node.getChildren(null)
+        if (findTernaryBranches(astChildren) != null) return true
+        if (astChildren.any { it.elementType in BINARY_OPERATORS }) return true
+        // The operator tower nests one precedence level per node
+        // (`expression` -> `or_expression` -> ... -> `comparison`), so a
+        // single-child shell still holds the operator further down.
+        val significant = astChildren.filter { it.psi !is PsiWhiteSpace }
+        return significant.size == 1 && holdsCompoundShape(significant[0].psi)
     }
 
     private fun resolveTernary(astChildren: Array<ASTNode>): ResolvedType? {
