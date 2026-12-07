@@ -23,23 +23,14 @@ import io.github.unurgunite.crystal.psi.util.CrystalPsiUtils
  * under detekt's TooManyFunctions budget.
  */
 internal fun isBareBlockTuple(arg: PsiElement): Boolean {
-    // A parenthesised call argument (`foo({x})`) is always a value: Crystal
-    // braces inside an argument list are a tuple literal, never a block body.
     // A one-element tuple of a lone variable (`{glob}`) used to be read as a
     // block here, so `GlobUtils.expand({glob})` looked like it had no args.
-    if (arg is CrystalArgument) return false
-    // Splats (`foo(*args)`) are never brace groups — never a block body.
-    if (arg.node.findChildByType(CrystalTypes.STAR) != null) return false
-    // A brace group with a trailing dot-call (`JSON.parse({...}.to_json)`) is a
-    // value expression: the braces are its receiver, so it is a positional
-    // argument. Without this the argument counts as a block body and the call
-    // looks like it is missing an argument.
-    if (PsiTreeUtil.findChildOfType(arg, CrystalDotCallAccess::class.java) != null) return false
+    if (isValueBraceGroup(arg)) return false
     // A brace group is a TUPLE_LITERAL (`{...}`) or an empty HASH_LITERAL.
     // A parenthesised argument (`raise(Foo.new(x))`) has neither, so it is a
     // real positional argument, never a block body.
-    if (CrystalPsiUtils.firstSignificantChild(arg)?.let(::holdsBraceNode) != true) return false
-    val child = CrystalPsiUtils.firstSignificantChild(arg) ?: return false
+    val child = CrystalPsiUtils.firstSignificantChild(arg)
+    if (child == null || !holdsBraceNode(child)) return false
     val group = listOfNotNull(child, CrystalPsiUtils.firstSignificantChild(child))
     return group.any { isBlockBraceGroup(it, group) }
 }
@@ -66,6 +57,17 @@ internal fun isBlockBraceGroup(
             group.any(::holdsCallShape)
         }
     }
+
+/**
+ * Brace groups that are a VALUE, never a block body: a parenthesised call
+ * argument (`foo({x})` — Crystal braces inside an argument list are always a
+ * tuple) and a brace with a trailing dot-call (`JSON.parse({...}.to_json)`,
+ * where the braces are the receiver).
+ */
+private fun isValueBraceGroup(arg: PsiElement): Boolean =
+    arg is CrystalArgument ||
+        arg.node.findChildByType(CrystalTypes.STAR) != null ||
+        PsiTreeUtil.findChildOfType(arg, CrystalDotCallAccess::class.java) != null
 
 private val WHITESPACE = "\\s".toRegex()
 
