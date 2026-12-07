@@ -10,14 +10,38 @@ public interface CrystalArgument extends PsiElement {
   @NotNull
   List<CrystalArgument> getArgumentList();
 
-  @Nullable
-  CrystalArrayLiteral getArrayLiteral();
+  @NotNull
+  List<CrystalArrayLiteral> getArrayLiteralList();
+
+  @NotNull
+  List<CrystalAsmExpression> getAsmExpressionList();
+
+  @NotNull
+  List<CrystalAssignment> getAssignmentList();
 
   @Nullable
   CrystalBareArgumentList getBareArgumentList();
 
-  @Nullable
-  CrystalClassVarAccess getClassVarAccess();
+  @NotNull
+  List<CrystalBareCommandExpression> getBareCommandExpressionList();
+
+  @NotNull
+  List<CrystalBeginStatement> getBeginStatementList();
+
+  @NotNull
+  List<CrystalBreakExpression> getBreakExpressionList();
+
+  @NotNull
+  List<CrystalCaseStatement> getCaseStatementList();
+
+  @NotNull
+  List<CrystalClassVarAccess> getClassVarAccessList();
+
+  @NotNull
+  List<CrystalCommandExpression> getCommandExpressionList();
+
+  @NotNull
+  List<CrystalDotCallAccess> getDotCallAccessList();
 
   @Nullable
   CrystalExpression getExpression();
@@ -25,22 +49,97 @@ public interface CrystalArgument extends PsiElement {
   @Nullable
   CrystalFreshVar getFreshVar();
 
-  @Nullable
-  CrystalHashLiteral getHashLiteral();
+  @NotNull
+  List<CrystalGroupedExpression> getGroupedExpressionList();
+
+  @NotNull
+  List<CrystalHashLiteral> getHashLiteralList();
+
+  @NotNull
+  List<CrystalHeredocLiteral> getHeredocLiteralList();
+
+  @NotNull
+  List<CrystalIfStatement> getIfStatementList();
+
+  @NotNull
+  List<CrystalImplicitObjectCall> getImplicitObjectCallList();
+
+  @NotNull
+  List<CrystalInstanceSizeofExpression> getInstanceSizeofExpressionList();
 
   @Nullable
   CrystalInstanceVarAccess getInstanceVarAccess();
 
   @NotNull
+  List<CrystalMacroArrayTail> getMacroArrayTailList();
+
+  @NotNull
   List<CrystalMacroControl> getMacroControlList();
 
-  @Nullable
-  CrystalMacroInterpolation getMacroInterpolation();
+  @NotNull
+  List<CrystalMacroInterpolation> getMacroInterpolationList();
 
-  @Nullable
-  CrystalTupleLiteral getTupleLiteral();
+  @NotNull
+  List<CrystalMethodCallExpression> getMethodCallExpressionList();
+
+  @NotNull
+  List<CrystalNamespaceAccess> getNamespaceAccessList();
+
+  @NotNull
+  List<CrystalNextExpression> getNextExpressionList();
+
+  @NotNull
+  List<CrystalOffsetofExpression> getOffsetofExpressionList();
+
+  @NotNull
+  List<CrystalPercentLiteral> getPercentLiteralList();
+
+  @NotNull
+  List<CrystalPointerofExpression> getPointerofExpressionList();
+
+  @NotNull
+  List<CrystalProcLiteral> getProcLiteralList();
+
+  @NotNull
+  List<CrystalRegexExpression> getRegexExpressionList();
+
+  @NotNull
+  List<CrystalReturnExpression> getReturnExpressionList();
+
+  @NotNull
+  List<CrystalSizeofExpression> getSizeofExpressionList();
+
+  @NotNull
+  List<CrystalStringExpression> getStringExpressionList();
+
+  @NotNull
+  List<CrystalSymbolStringExpression> getSymbolStringExpressionList();
+
+  @NotNull
+  List<CrystalTupleLiteral> getTupleLiteralList();
+
+  @NotNull
+  List<CrystalTypeArguments> getTypeArgumentsList();
+
+  @NotNull
+  List<CrystalTypeReceiverExpression> getTypeReceiverExpressionList();
 
   @NotNull
   List<CrystalTypeReference> getTypeReferenceList();
+
+  @NotNull
+  List<CrystalTypeofExpression> getTypeofExpressionList();
+
+  @NotNull
+  List<CrystalUninitializedExpression> getUninitializedExpressionList();
+
+  @NotNull
+  List<CrystalUnlessStatement> getUnlessStatementList();
+
+  @NotNull
+  List<CrystalVariableReference> getVariableReferenceList();
+
+  @NotNull
+  List<CrystalYieldExpression> getYieldExpressionList();
 
 }
