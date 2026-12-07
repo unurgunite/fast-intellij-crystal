@@ -105,6 +105,16 @@
 ]]></description>
 
     <change-notes><![CDATA[
+<h3>1.6.0</h3>
+<ul>
+  <li><b>A brace value's trailing call is an argument again</b> — <code>post("x", body: {...}.to_json)</code> no longer loses the call after the literal</li>
+  <li><b>A multi-line index argument is parsed again</b> — <code>enc(Bytes[</code> spread over lines no longer fails at the closing bracket</li>
+  <li><b>A parenthesised brace argument counts as an argument</b> — <code>expand({glob})</code> was read as a block body, so the call looked like it had no positional arguments</li>
+  <li><b>A zero-argument <code>new</code> is valid for a <code>param</code>-declaring job</b> — the macro always also emits <code>def initialize; end</code>; unknown and excess arguments are still reported</li>
+  <li><b>A paren-less command's callee counts as a read</b> — <code>(a &amp; mask) == (b &amp; mask)</code> no longer reports both variables as never used</li>
+  <li><b>A ternary and an operator are typed by their branches</b> — a nested dot-call no longer decides the type, so <code>cond ? a[2..] : a[-1..]</code> is not <code>Char</code> and <code>x.size &gt; 1</code> is <code>Bool</code></li>
+  <li><b>A label-sugar brace literal is a <code>NamedTuple</code></b> — <code>{event: "paused"}</code> matches a <code>String | NamedTuple</code> parameter; fat-arrow literals remain <code>Hash(K, V)</code></li>
+</ul>
 <h3>1.5.0</h3>
 <ul>
   <li><b>Type checking no longer crashes the analysis on a stale index</b> — a <code>.cr</code> file indexed by an older build of the plugin made the inspection read a method's AST off a stub that no longer matched, ending the highlighting pass with <code>UpToDateStubIndexMismatch: Stub count (14) doesn't match stubbed node length (25)</code></li>

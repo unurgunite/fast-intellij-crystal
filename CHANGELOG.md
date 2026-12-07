@@ -2,7 +2,25 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
-## [1.5.0] — Unreleased
+## [1.6.0] — Unreleased
+
+### Fixed
+
+- **A brace value's trailing call is parsed again** — `post("x", body: {...}.to_json)` orphaned the `.`: a named argument's brace value had no postfix tail, so the call after the literal fell outside the argument.
+
+- **A multi-line index argument is parsed again** — `enc(Bytes[\n  0x89, 0x50,\n])` failed at the closing bracket; a newline before `]` and a trailing comma in the range list are accepted now.
+
+- **A parenthesised brace argument counts as an argument** — `expand({glob})` was read as a block body, so the call looked like it had no positional arguments and was reported as missing a required parameter.
+
+- **A zero-argument `new` is valid for a `param`-declaring job** — the `param` macro always also emits `def initialize; end`, so `Job.new` is legal Crystal and the missing value is a runtime error. Unknown named arguments and excess arguments are still reported, and a lone class with `param` declarations still requires them.
+
+- **A paren-less command's callee counts as a read** — `(a & mask) == (b & mask)` reported both variables as never used: `a & 1` parses as a paren-less command with a block-pass argument, and its callee was not recorded as a reference.
+
+- **A ternary and an operator are typed by their branches, not by a nested call** — `name = "-" == token.char_at(1) ? token[2..] : token[-1..]` was typed `Char` and `thing.size > 1` was typed `Int32`. A compound shape now decides before any nested dot-call, and a ternary whose branches do not resolve stays unknown.
+
+- **A label-sugar brace literal is a `NamedTuple`** — `{event: "paused"}` was typed `Hash(Symbol, String)` and mismatched every `String | NamedTuple` parameter. Fat-arrow literals remain `Hash(K, V)`.
+
+## [1.5.0] — 2026-12-04
 
 ### Fixed
 
