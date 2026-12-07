@@ -3,6 +3,7 @@ package io.github.unurgunite.crystal.type
 import com.intellij.psi.PsiElement
 import io.github.unurgunite.crystal.psi.CrystalArrayLiteral
 import io.github.unurgunite.crystal.psi.CrystalCommandExpression
+import io.github.unurgunite.crystal.psi.CrystalHashEntry
 import io.github.unurgunite.crystal.psi.CrystalHashLiteral
 import io.github.unurgunite.crystal.psi.CrystalHeredocLiteral
 import io.github.unurgunite.crystal.psi.CrystalInstanceSizeofExpression
@@ -69,6 +70,12 @@ object CrystalCollectionTypeResolver {
 
         val entries = expr.hashEntryList?.hashEntryList.orEmpty()
         if (entries.isEmpty()) return null
+
+        // Every entry written as `key: value` (no fat arrow) is a NamedTuple
+        // literal, not a Hash: `{event: "paused"}` is `NamedTuple(event: String)`.
+        // Typing it `Hash(Symbol, String)` made every `publish({event: ...})`
+        // call mismatch a `String | NamedTuple` parameter.
+        if (entries.all(::isLabelSugarEntry)) return resolveNamedTuple(entries)
 
         val keyTypes = entries.mapNotNull { resolveKeyType(it, it.expressionList.getOrNull(0)) }
         val valueTypes = entries.mapNotNull { it.expressionList.getOrNull(1)?.let { e -> resolveType(e) } }
@@ -219,3 +226,31 @@ object CrystalCollectionTypeResolver {
             .firstOrNull()
             ?.trim() ?: annotation.trim()
 }
+
+/** True for a `key: value` entry (bare identifier key, no fat arrow). */
+private fun isLabelSugarEntry(entry: CrystalHashEntry): Boolean {
+    if (entry.node.findChildByType(CrystalTypes.DOUBLE_ARROW) != null) return false
+    val keyText =
+        entry.expressionList
+            .getOrNull(0)
+            ?.text
+            ?.trim() ?: return false
+    return keyText.matches(LABEL_KEY)
+}
+
+/** `NamedTuple(a: Int32, b: String)`; unresolvable values are omitted. */
+private fun resolveNamedTuple(entries: List<CrystalHashEntry>): ResolvedType? {
+    val members =
+        entries.mapNotNull { entry ->
+            val key =
+                entry.expressionList
+                    .getOrNull(0)
+                    ?.text
+                    ?.trim() ?: return@mapNotNull null
+            val value = entry.expressionList.getOrNull(1)?.let { resolveType(it)?.typeName } ?: return@mapNotNull null
+            "$key: $value"
+        }
+    return if (members.isEmpty()) null else ResolvedType("NamedTuple(${members.joinToString(", ")})")
+}
+
+private val LABEL_KEY = Regex("^[a-zA-Z_]\\w*[?!]?$")
