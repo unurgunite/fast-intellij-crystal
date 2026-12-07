@@ -62,6 +62,41 @@ class CrystalArgumentCountBraceLiteralArgTest : BasePlatformTestCase() {
         myFixture.checkHighlighting()
     }
 
+    fun testOneElementTupleOfVariableIsAnArgument() {
+        // `{glob}` is a one-element tuple literal, not a block body, when it
+        // sits inside a parenthesised argument list.
+        myFixture.configureByText(
+            "a.cr",
+            """
+            module Demo
+              def self.expand(globs, root = Dir.current)
+                globs
+              end
+            end
+            def run(glob : String)
+              Demo.expand({glob})
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
+    fun testBareBraceVariableIsStillABlock() {
+        // A brace group outside an argument list (`sync { x }`) is a block body.
+        myFixture.configureByText(
+            "a.cr",
+            """
+            def sync(&block)
+            end
+            def run
+              x = 1
+              sync { x }
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     fun testMissingSecondArgumentStillReported() {
         myFixture.configureByText(
             "a.cr",
