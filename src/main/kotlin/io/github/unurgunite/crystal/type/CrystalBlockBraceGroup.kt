@@ -2,6 +2,7 @@ package io.github.unurgunite.crystal.type
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.github.unurgunite.crystal.psi.CrystalArgument
 import io.github.unurgunite.crystal.psi.CrystalBareCommandExpression
 import io.github.unurgunite.crystal.psi.CrystalBareCommandSpaceFirst
 import io.github.unurgunite.crystal.psi.CrystalBareMethodCallExpression
@@ -22,6 +23,11 @@ import io.github.unurgunite.crystal.psi.util.CrystalPsiUtils
  * under detekt's TooManyFunctions budget.
  */
 internal fun isBareBlockTuple(arg: PsiElement): Boolean {
+    // A parenthesised call argument (`foo({x})`) is always a value: Crystal
+    // braces inside an argument list are a tuple literal, never a block body.
+    // A one-element tuple of a lone variable (`{glob}`) used to be read as a
+    // block here, so `GlobUtils.expand({glob})` looked like it had no args.
+    if (arg is CrystalArgument) return false
     // Splats (`foo(*args)`) are never brace groups — never a block body.
     if (arg.node.findChildByType(CrystalTypes.STAR) != null) return false
     // A brace group with a trailing dot-call (`JSON.parse({...}.to_json)`) is a
