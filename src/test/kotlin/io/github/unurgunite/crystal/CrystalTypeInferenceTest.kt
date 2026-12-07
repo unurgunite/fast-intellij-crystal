@@ -112,10 +112,11 @@ class CrystalTypeInferenceTest : BasePlatformTestCase() {
         assertEquals("Hash(String, Int32)", type)
     }
 
+    /** Label sugar is a NamedTuple literal in Crystal, never a Hash. */
     fun testInferHashLiteralShorthand() {
         myFixture.configureByText("test.cr", "x = {a: 1}")
         val type = CrystalTypeInference.inferType("x", myFixture.file, project)
-        assertEquals("Hash(Symbol, Int32)", type)
+        assertEquals("NamedTuple(a: Int32)", type)
     }
 
     fun testInferTupleLiteral() {
