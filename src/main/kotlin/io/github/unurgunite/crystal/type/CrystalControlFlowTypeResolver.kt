@@ -21,14 +21,29 @@ object CrystalControlFlowTypeResolver {
     /** Every operator [resolveOperatorType] understands (see [holdsCompoundShape]). */
     private val BINARY_OPERATORS =
         setOf(
-            CrystalTypes.EQ, CrystalTypes.NEQ,
-            CrystalTypes.LT, CrystalTypes.LTE, CrystalTypes.GT, CrystalTypes.GTE,
-            CrystalTypes.SPACESHIP, CrystalTypes.CASE_EQ, CrystalTypes.MATCH_OP,
-            CrystalTypes.AND_AND, CrystalTypes.OR_OR,
-            CrystalTypes.PLUS, CrystalTypes.MINUS, CrystalTypes.STAR, CrystalTypes.SLASH,
-            CrystalTypes.DOUBLE_SLASH, CrystalTypes.PERCENT, CrystalTypes.DOUBLE_STAR,
-            CrystalTypes.DOTDOT, CrystalTypes.DOTDOTDOT,
-            CrystalTypes.AMPERSAND, CrystalTypes.PIPE, CrystalTypes.CARET,
+            CrystalTypes.EQ,
+            CrystalTypes.NEQ,
+            CrystalTypes.LT,
+            CrystalTypes.LTE,
+            CrystalTypes.GT,
+            CrystalTypes.GTE,
+            CrystalTypes.SPACESHIP,
+            CrystalTypes.CASE_EQ,
+            CrystalTypes.MATCH_OP,
+            CrystalTypes.AND_AND,
+            CrystalTypes.OR_OR,
+            CrystalTypes.PLUS,
+            CrystalTypes.MINUS,
+            CrystalTypes.STAR,
+            CrystalTypes.SLASH,
+            CrystalTypes.DOUBLE_SLASH,
+            CrystalTypes.PERCENT,
+            CrystalTypes.DOUBLE_STAR,
+            CrystalTypes.DOTDOT,
+            CrystalTypes.DOTDOTDOT,
+            CrystalTypes.AMPERSAND,
+            CrystalTypes.PIPE,
+            CrystalTypes.CARET,
         )
 
     /** Ternary first (QUESTION always means ternary), then operators, then first child. */
@@ -81,37 +96,6 @@ object CrystalControlFlowTypeResolver {
         // single-child shell still holds the operator further down.
         val significant = astChildren.filter { it.psi !is PsiWhiteSpace }
         return significant.size == 1 && holdsCompoundShape(significant[0].psi)
-    }
-
-    private fun resolveTernary(astChildren: Array<ASTNode>): ResolvedType? {
-        val (trueExpr, falseExpr) = findTernaryBranches(astChildren) ?: return null
-        val trueType = trueExpr?.let { resolveType(it) }
-        val falseType = falseExpr?.let { resolveType(it) }
-        return mergeBranchPair(trueType, falseType)
-    }
-
-    /** The true/false branch elements around `?` and `:`, or null when not a ternary. */
-    private fun findTernaryBranches(astChildren: Array<ASTNode>): Pair<PsiElement?, PsiElement?>? {
-        val questionIdx = astChildren.indexOfFirst { it.elementType == CrystalTypes.QUESTION }
-        if (questionIdx < 0) return null
-        val colonIdx = astChildren.indexOfFirst { it.elementType == CrystalTypes.COLON }
-        if (colonIdx <= questionIdx) return null
-        val trueExpr = astChildren.drop(questionIdx + 1).firstOrNull { it.psi !is PsiWhiteSpace }?.psi
-        val falseExpr = astChildren.drop(colonIdx + 1).firstOrNull { it.psi !is PsiWhiteSpace }?.psi
-        return trueExpr to falseExpr
-    }
-
-    /** Union of two branch types (either side may be unresolvable). */
-    private fun mergeBranchPair(
-        first: ResolvedType?,
-        second: ResolvedType?,
-    ): ResolvedType? {
-        if (first != null && second != null) {
-            if (first.typeName == second.typeName) return first
-            return ResolvedType("${first.typeName} | ${second.typeName}")
-        }
-        if (first != null) return first
-        return second
     }
 
     fun resolveIfExpression(expr: CrystalIfStatement): ResolvedType? {
@@ -301,4 +285,35 @@ private fun splitGenericArgsOf(typeName: String): List<String> {
     }
     result.add(inner.substring(start).trim())
     return result
+}
+
+private fun resolveTernary(astChildren: Array<ASTNode>): ResolvedType? {
+    val (trueExpr, falseExpr) = findTernaryBranches(astChildren) ?: return null
+    val trueType = trueExpr?.let { resolveType(it) }
+    val falseType = falseExpr?.let { resolveType(it) }
+    return mergeBranchPair(trueType, falseType)
+}
+
+/** The true/false branch elements around `?` and `:`, or null when not a ternary. */
+private fun findTernaryBranches(astChildren: Array<ASTNode>): Pair<PsiElement?, PsiElement?>? {
+    val questionIdx = astChildren.indexOfFirst { it.elementType == CrystalTypes.QUESTION }
+    if (questionIdx < 0) return null
+    val colonIdx = astChildren.indexOfFirst { it.elementType == CrystalTypes.COLON }
+    if (colonIdx <= questionIdx) return null
+    val trueExpr = astChildren.drop(questionIdx + 1).firstOrNull { it.psi !is PsiWhiteSpace }?.psi
+    val falseExpr = astChildren.drop(colonIdx + 1).firstOrNull { it.psi !is PsiWhiteSpace }?.psi
+    return trueExpr to falseExpr
+}
+
+/** Union of two branch types (either side may be unresolvable). */
+private fun mergeBranchPair(
+    first: ResolvedType?,
+    second: ResolvedType?,
+): ResolvedType? {
+    if (first != null && second != null) {
+        if (first.typeName == second.typeName) return first
+        return ResolvedType("${first.typeName} | ${second.typeName}")
+    }
+    if (first != null) return first
+    return second
 }

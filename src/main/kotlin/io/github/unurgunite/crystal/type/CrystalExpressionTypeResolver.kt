@@ -89,25 +89,7 @@ object CrystalExpressionTypeResolver {
     private fun resolveCompositeShape(expr: PsiElement): ResolvedType? {
         resolveControlFlowOrReference(expr)?.let { return it }
         resolveGroupedOrBare(expr)?.let { return it }
-
-        if (expr !is CrystalExpression) return null
-
-        // A DOT-call fragment nested anywhere inside (`{...}.to_json` as an
-        // argument value) resolves FIRST: firstChild descent would take the bare
-        // receiver (`{...}` → Hash) and lose the call. An UNRESOLVED dot-call
-        // stops here too: the compound fallback descends to the first child,
-        // which is the receiver, so `hash.keys` was typed as the whole
-        // `Hash(String, String)` and mismatched every Array(String) parameter it
-        // was passed to. Unknown must stay unknown.
-        // A ternary/operator anywhere down the precedence spine decides the
-        // type: a dot-call nested in a branch or operand must not win
-        // (`'-' == x.char_at(1) ? a[2..] : a[-1..]` is a String, not Char).
-        CrystalControlFlowTypeResolver.resolveCompoundShape(expr)?.let { return it }
-        if (CrystalControlFlowTypeResolver.holdsCompoundShape(expr)) {
-            return CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
-        }
-        val dotCall = findDotCallDeep(expr) ?: return CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
-        return resolveDotCallFragmentOf(dotCall)
+        return if (expr is CrystalExpression) resolveExpressionShapeOf(expr) else null
     }
 
     /**
@@ -332,35 +314,50 @@ internal fun receiverClassNameOf(receiver: PsiElement?): String? {
 private fun resolveBareArgumentValueOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
     CrystalControlFlowTypeResolver.resolveCompoundShape(expr)?.let { return it }
     if (CrystalControlFlowTypeResolver.holdsCompoundShape(expr)) return null
-    val dotCall = findDotCallDeep(expr)
-        ?: return CrystalPsiUtils.firstSignificantChild(expr)?.let { CrystalExpressionTypeResolver.resolveType(it) }
+    val dotCall =
+        findDotCallDeep(expr)
+            ?: return CrystalPsiUtils.firstSignificantChild(expr)?.let { CrystalExpressionTypeResolver.resolveType(it) }
     return resolveDotCallFragmentOf(dotCall)
 }
 
-/** Value inside an ARGUMENT shell, re-resolved (file-level: detekt budget). */
-private fun resolveArgumentValueOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
-    val inner = expr.firstChild ?: return null
-    if (inner !== expr) return CrystalExpressionTypeResolver.resolveType(inner)
-    return null
+/**
+ * Shape of a plain expression (file-level: detekt budget). A compound shape
+ * (ternary/operator) decides first: a dot-call nested in a branch or operand
+ * must not win (`'-' == x.char_at(1) ? a[2..] : a[-1..]` is a String, not
+ * Char). Then a DOT-call fragment (`{...}.to_json`, `ENV.fetch(...).to_i`):
+ * firstChild descent would take the bare receiver and lose the call, and an
+ * UNRESOLVED fragment stays unknown (`hash.keys` is not the whole Hash).
+ */
+private fun resolveExpressionShapeOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
+    CrystalControlFlowTypeResolver.resolveCompoundShape(expr)?.let { return it }
+    if (CrystalControlFlowTypeResolver.holdsCompoundShape(expr)) {
+        return CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
+    }
+    val dotCall = findDotCallDeep(expr) ?: return CrystalControlFlowTypeResolver.resolveCompoundExpression(expr)
+    return resolveDotCallFragmentOf(dotCall)
 }
 
 /** Leaf wrapper shapes (file-level: detekt budget). */
 private fun resolveWrapperLeafOf(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
     val inner: PsiElement? =
         when (expr) {
-            is CrystalStatement -> innerOfStatementOf(expr)
-            is CrystalExpressionStatement -> expr.expressionList.firstOrNull()
-            else -> return null
+            is CrystalStatement -> {
+                expr.expressionStatement ?: expr.ifStatement
+                    ?: expr.beginStatement ?: expr.assignment ?: expr.multiAssignment
+                    ?: expr.children.firstOrNull { it !is PsiWhiteSpace }
+            }
+
+            is CrystalExpressionStatement -> {
+                expr.expressionList.firstOrNull()
+            }
+
+            else -> {
+                return null
+            }
         }
     if (inner != null) return CrystalExpressionTypeResolver.resolveType(inner)
     return null
 }
-
-/** Statement inner shape (file-level: detekt budget). */
-private fun innerOfStatementOf(expr: CrystalStatement): PsiElement? =
-    expr.expressionStatement ?: expr.ifStatement
-        ?: expr.beginStatement ?: expr.assignment ?: expr.multiAssignment
-        ?: expr.children.firstOrNull { it !is PsiWhiteSpace }
 
 /**
  * Last DOT-call fragment of an expression: the chain tail decides the type
@@ -396,9 +393,17 @@ private fun resolveWrapperInnerOf(expr: PsiElement): CrystalExpressionTypeResolv
         // Expressions are the composite path's business: it orders compound
         // shape, DOT-call fragment and first-child descent. Resolving a
         // fragment here ran before that ordering and stole a branch type.
-        expr is CrystalExpression -> null
-        expr is io.github.unurgunite.crystal.psi.CrystalArgument -> resolveArgumentValueOf(expr)
-        else -> resolveWrapperLeafOf(expr)
+        expr is CrystalExpression -> {
+            null
+        }
+
+        expr is io.github.unurgunite.crystal.psi.CrystalArgument -> {
+            expr.firstChild?.let { CrystalExpressionTypeResolver.resolveType(it) }
+        }
+
+        else -> {
+            resolveWrapperLeafOf(expr)
+        }
     }
 
 /** True when the subtree holds a `.to_json` call (word-boundary DOT form; file-level: detekt budget). */

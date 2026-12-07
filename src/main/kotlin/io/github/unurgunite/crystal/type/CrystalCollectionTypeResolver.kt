@@ -92,31 +92,12 @@ object CrystalCollectionTypeResolver {
         }
     }
 
-    /** True for a `key: value` entry (bare identifier key, no fat arrow). */
-    private fun isLabelSugarEntry(entry: CrystalHashEntry): Boolean {
-        if (entry.node.findChildByType(CrystalTypes.DOUBLE_ARROW) != null) return false
-        val keyText = entry.expressionList.getOrNull(0)?.text?.trim() ?: return false
-        return keyText.matches(LABEL_KEY)
-    }
-
-    /** `NamedTuple(a: Int32, b: String)`; unresolvable values are omitted. */
-    private fun resolveNamedTuple(entries: List<CrystalHashEntry>): ResolvedType? {
-        val members =
-            entries.mapNotNull { entry ->
-                val key = entry.expressionList.getOrNull(0)?.text?.trim() ?: return@mapNotNull null
-                val value = entry.expressionList.getOrNull(1)?.let { resolveType(it)?.typeName } ?: return@mapNotNull null
-                "$key: $value"
-            }
-        return if (members.isEmpty()) null else ResolvedType("NamedTuple(${members.joinToString(", ")})")
-    }
-
-    private val LABEL_KEY = Regex("^[a-zA-Z_]\\w*[?!]?$")
-
     /**
      * Hash key type: in the `key: value` sugar a bare identifier IS a symbol,
      * but in `key => value` it is an ordinary expression — `{key => ">"}`
      * (redis streaming_spec) hashes a String, not a Symbol.
-     */    private fun resolveKeyType(
+     */
+    private fun resolveKeyType(
         entry: PsiElement,
         keyExpr: PsiElement?,
     ): ResolvedType? {
@@ -245,3 +226,31 @@ object CrystalCollectionTypeResolver {
             .firstOrNull()
             ?.trim() ?: annotation.trim()
 }
+
+/** True for a `key: value` entry (bare identifier key, no fat arrow). */
+private fun isLabelSugarEntry(entry: CrystalHashEntry): Boolean {
+    if (entry.node.findChildByType(CrystalTypes.DOUBLE_ARROW) != null) return false
+    val keyText =
+        entry.expressionList
+            .getOrNull(0)
+            ?.text
+            ?.trim() ?: return false
+    return keyText.matches(LABEL_KEY)
+}
+
+/** `NamedTuple(a: Int32, b: String)`; unresolvable values are omitted. */
+private fun resolveNamedTuple(entries: List<CrystalHashEntry>): ResolvedType? {
+    val members =
+        entries.mapNotNull { entry ->
+            val key =
+                entry.expressionList
+                    .getOrNull(0)
+                    ?.text
+                    ?.trim() ?: return@mapNotNull null
+            val value = entry.expressionList.getOrNull(1)?.let { resolveType(it)?.typeName } ?: return@mapNotNull null
+            "$key: $value"
+        }
+    return if (members.isEmpty()) null else ResolvedType("NamedTuple(${members.joinToString(", ")})")
+}
+
+private val LABEL_KEY = Regex("^[a-zA-Z_]\\w*[?!]?$")
