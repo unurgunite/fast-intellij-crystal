@@ -20,15 +20,12 @@ class CrystalNamedBraceValueTest : ParsingTestCase("", "cr", CrystalParserDefini
         assertEmpty(errors.map { it.errorDescription + " at " + it.text }.toString(), errors)
     }
 
-    fun testHashNamedValueWithTrailingCall() =
-        assertParses("def post(url, body = nil)\nend\npost(\"x\", body: {\"u\" => login}.to_json)\n")
+    fun testHashNamedValueWithTrailingCall() = assertParses("def post(url, body = nil)\nend\npost(\"x\", body: {\"u\" => login}.to_json)\n")
 
-    fun testTypedHashNamedValue() =
-        assertParses("def post(url, headers = nil)\nend\npost(\"x\", headers: HTTP::Headers{\"a\" => \"b\"})\n")
+    fun testTypedHashNamedValue() = assertParses("def post(url, headers = nil)\nend\npost(\"x\", headers: HTTP::Headers{\"a\" => \"b\"})\n")
 
     fun testTypedHashNamedValueWithTrailingCall() =
         assertParses("def post(url, headers = nil)\nend\npost(\"x\", headers: HTTP::Headers{\"a\" => \"b\"}.dup)\n")
 
-    fun testPlainHashNamedValue() =
-        assertParses("def post(url, body = nil)\nend\npost(\"x\", body: {\"u\" => login})\n")
+    fun testPlainHashNamedValue() = assertParses("def post(url, body = nil)\nend\npost(\"x\", body: {\"u\" => login})\n")
 }
