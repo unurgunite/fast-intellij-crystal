@@ -20,6 +20,7 @@ import io.github.unurgunite.crystal.type.CrystalCallArguments.ArgumentInfo
 import io.github.unurgunite.crystal.type.CrystalCallArguments.DotCallInfo
 import io.github.unurgunite.crystal.type.CrystalDotCallScan
 import io.github.unurgunite.crystal.type.CrystalMethodLookup
+import io.github.unurgunite.crystal.type.CrystalTypeHierarchy
 
 /**
  * Inspection that validates argument count against method parameter definitions.
@@ -442,9 +443,19 @@ private object CrystalNewConstructorCheck {
             io.github.unurgunite.crystal.type.CrystalParamLookup
                 .paramSetsForProject(className, contextElement.project, file)
         if (paramSets.isEmpty()) return false
+        // The macro-generated zero-arg `def initialize; end` only exists for a
+        // param-macro job: it inherits the macro base (`class Job < QueuedJob`)
+        // or is reopened (one reopening may declare its params, another none).
+        // A lone `class X; param y; end` still requires its params.
+        val zeroArgValid =
+            paramSets.size > 1 ||
+                CrystalTypeHierarchy
+                    .findTypeByName(className, contextElement.project, file)
+                    ?.element
+                    ?.let { CrystalTypeHierarchy.collectSuperclassName(it) != null } == true
         // One reopening may accept the call while another does not: report only
         // when no reopening's generated constructor accepts it.
-        if (paramSets.any { acceptsParamSet(it, arguments) }) return true
+        if (paramSets.any { acceptsParamSet(it, arguments, zeroArgValid) }) return true
         checkParamArity(paramSets.first(), arguments, methodNameElement, holder)
         return true
     }
@@ -453,13 +464,13 @@ private object CrystalNewConstructorCheck {
     private fun acceptsParamSet(
         params: List<io.github.unurgunite.crystal.type.CrystalParamLookup.ParamEntry>,
         arguments: List<CrystalCallArguments.ArgumentInfo>,
+        zeroArgValid: Boolean,
     ): Boolean {
         val positional = CrystalOverloadEvaluator.effectivePositionalCount(arguments)
         val named = CrystalOverloadEvaluator.collectNamedArgNames(arguments)
-        // The `param` macro (Mosquito) always also generates `def initialize; end`,
-        // so a zero-argument `new` is valid even when every param is required.
-        // `Job.new.perform` raising at runtime is the documented shape.
-        if (positional == 0 && named.isEmpty()) return true
+        // A param job also generates `def initialize; end`; `Job.new.perform`
+        // raising at runtime is the documented shape.
+        if (positional == 0 && named.isEmpty()) return zeroArgValid
         val known = params.map { it.name }.toSet()
         if (named.any { it !in known }) return false
         // The generated constructor has no splat: more positionals than params is
