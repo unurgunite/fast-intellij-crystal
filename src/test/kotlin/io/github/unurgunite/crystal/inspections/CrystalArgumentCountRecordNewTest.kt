@@ -327,6 +327,40 @@ class CrystalArgumentCountRecordNewTest : BasePlatformTestCase() {
         myFixture.checkHighlighting()
     }
 
+    fun testParamConstructorZeroArgNewIsValid() {
+        // The `param` macro always also generates `def initialize; end`, so
+        // `Job.new` is valid even with a required param — the missing value
+        // raises at runtime, not at compile time (`Job.new.perform` specs).
+        myFixture.configureByText(
+            "test.cr",
+            """
+            abstract class BaseJob
+            end
+            class CamTestJob < BaseJob
+              param attempt_id : Int64
+            end
+            CamTestJob.new.perform
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
+    fun testParamConstructorExcessArgStillReported() {
+        myFixture.configureByText(
+            "test.cr",
+            """
+            abstract class BaseJob
+            end
+            class CamTestJob < BaseJob
+              param attempt_id : Int64
+              param dry_run : Bool = true
+            end
+            CamTestJob.new(1_i64, true, <error descr="Too many arguments: expected at most 2, got 3">1</error>)
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     fun testParamConstructorUnknownArgStillReported() {
         // A genuinely unknown name against `param` declarations still reports.
         myFixture.configureByText(
