@@ -6,6 +6,8 @@ All notable changes to Fast Crystal for JetBrains IDEs will be documented in thi
 
 ### Fixed
 
+- **A union alias parameter is compared by its body** — a parameter declared with an alias whose body is a union, `alias Value = Nil | String | Hash(String, Value)`, rejected the hash and array literals the alias accepts: the alias name reached the compatibility rules as an opaque name, and alias expansion only handled a *leading* alias in a qualified name (`HK::Controller`). Every top-level alias member of a parameter type is expanded now, resolved from the file that declares the parameter; a name declared in several files is left unexpanded rather than guessed.
+
 - **A parameter behind macro control keeps its marker** — a parameter list may hold macro control (`{% if flag?(:mt) %} delay : Int32 = 0, {% end %} &blk : ->`). The marker that opens a parameter (`*`, `**`, `&`) then has a `{% ... %}` node in front of it, so reading the first child missed it: a block parameter became a required positional one and a call that passes a block reported a missing argument named after it, while a splat parameter stopped absorbing extra arguments. The marker is now read past macro control and whitespace.
 
 - **A brace value's trailing call is parsed again** — `post("x", body: {...}.to_json)` orphaned the `.`: a named argument's brace value had no postfix tail, so the call after the literal fell outside the argument.

@@ -15,6 +15,7 @@ import io.github.unurgunite.crystal.psi.CrystalMethodDefinition
 import io.github.unurgunite.crystal.psi.CrystalParameter
 import io.github.unurgunite.crystal.psi.CrystalStatement
 import io.github.unurgunite.crystal.psi.CrystalTypes
+import io.github.unurgunite.crystal.type.CrystalAliasLookup
 import io.github.unurgunite.crystal.type.CrystalCallArguments
 import io.github.unurgunite.crystal.type.CrystalCallArguments.ArgumentInfo
 import io.github.unurgunite.crystal.type.CrystalCallArguments.DotCallInfo
@@ -196,7 +197,11 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
     ): Boolean {
         if (isSplatParameter(param)) return true
         // No type annotation → duck typing, always compatible
-        val paramType = param.typeReference?.text ?: return true
+        val declaredType = param.typeReference?.text ?: return true
+        // An alias member (`Value`, `Type`) is expanded here: the compatibility
+        // rules treat an unknown name as lenient, but a union whose member is an
+        // alias would reject every argument the alias body actually accepts.
+        val paramType = CrystalAliasLookup.expandInType(declaredType, param)
         return CrystalTypeCompatibility.isCompatible(
             resolvedType.typeName,
             paramType,
