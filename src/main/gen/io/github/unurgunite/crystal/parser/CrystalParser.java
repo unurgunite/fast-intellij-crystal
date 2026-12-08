@@ -12872,18 +12872,21 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // "getter" | "getter?" | "setter" | "setter?" | "property" | "property?" | "class_getter" | "class_setter" | "class_property"
+  // "getter?" | "getter" | "setter?" | "setter" | "property?" | "property" | "class_getter?" | "class_getter" | "class_setter?" | "class_setter" | "class_property?" | "class_property"
   static boolean property_macro_name(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "property_macro_name")) return false;
     boolean result_;
-    result_ = consumeToken(builder_, "getter");
-    if (!result_) result_ = consumeToken(builder_, "getter?");
-    if (!result_) result_ = consumeToken(builder_, "setter");
+    result_ = consumeToken(builder_, "getter?");
+    if (!result_) result_ = consumeToken(builder_, "getter");
     if (!result_) result_ = consumeToken(builder_, "setter?");
-    if (!result_) result_ = consumeToken(builder_, "property");
+    if (!result_) result_ = consumeToken(builder_, "setter");
     if (!result_) result_ = consumeToken(builder_, "property?");
+    if (!result_) result_ = consumeToken(builder_, "property");
+    if (!result_) result_ = consumeToken(builder_, "class_getter?");
     if (!result_) result_ = consumeToken(builder_, "class_getter");
+    if (!result_) result_ = consumeToken(builder_, "class_setter?");
     if (!result_) result_ = consumeToken(builder_, "class_setter");
+    if (!result_) result_ = consumeToken(builder_, "class_property?");
     if (!result_) result_ = consumeToken(builder_, "class_property");
     return result_;
   }
