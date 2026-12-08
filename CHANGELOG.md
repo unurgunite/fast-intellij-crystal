@@ -2,7 +2,7 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
-## [1.6.0] — Unreleased
+## [1.7.0] — Unreleased
 
 ### Fixed
 
