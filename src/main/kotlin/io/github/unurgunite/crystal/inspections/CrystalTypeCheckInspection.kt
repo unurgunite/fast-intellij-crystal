@@ -84,13 +84,7 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
         val methods = CrystalOverloadEvaluator.findCandidateMethods(methodName, callExpr.project)
         if (methods.isEmpty()) return
 
-        // Check each value argument against all overloads (block bodies carry
-        // no value type). NOTE: argIndex counts the block marker too, so
-        // overload arity math must use value-only indexing — see
-        // collectsExpectedType below.
-        for ((argIndex, argInfo) in arguments.withIndex()) {
-            checkValueArgument(argInfo, argIndex, methods, holder)
-        }
+        checkArguments(arguments, methods, holder)
     }
 
     /**
@@ -110,21 +104,28 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
         if (methods.isEmpty()) return
 
         // Reuse the same type-checking logic (block bodies carry no value type).
-        for ((argIndex, argInfo) in arguments.withIndex()) {
-            checkValueArgument(argInfo, argIndex, methods, holder)
-        }
+        checkArguments(arguments, methods, holder)
     }
 
-    /** One value argument against every overload; block markers skipped silently. */
-    private fun checkValueArgument(
-        argInfo: ArgumentInfo,
-        argIndex: Int,
+    /**
+     * Checks positional arguments up to the first splat; block markers carry no
+     * value type and are skipped.
+     *
+     * A splat is not one value: `*color` from a `Tuple(Float64, Float64,
+     * Float64)` fills three parameters, so neither it nor anything after it has
+     * a known parameter position — comparing it as a single positional argument
+     * reported the whole tuple against the first parameter's type.
+     */
+    private fun checkArguments(
+        arguments: List<ArgumentInfo>,
         methods: List<CrystalMethodDefinition>,
         holder: ProblemsHolder,
     ) {
-        if (argInfo.isBlock) return
-        val resolvedType = CrystalExpressionTypeResolver.resolveType(argInfo.expression) ?: return
-        checkArgumentAgainstOverloads(argInfo, argIndex, methods, resolvedType, holder)
+        for ((argIndex, argInfo) in arguments.withIndex()) {
+            if (argInfo.isSplat || argInfo.isDoubleSplat) return
+            val resolvedType = if (argInfo.isBlock) null else CrystalExpressionTypeResolver.resolveType(argInfo.expression)
+            if (resolvedType != null) checkArgumentAgainstOverloads(argInfo, argIndex, methods, resolvedType, holder)
+        }
     }
 
     /**
