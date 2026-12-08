@@ -6,6 +6,8 @@ All notable changes to Fast Crystal for JetBrains IDEs will be documented in thi
 
 ### Fixed
 
+- **A parameter behind macro control keeps its marker** — a parameter list may hold macro control (`{% if flag?(:mt) %} delay : Int32 = 0, {% end %} &blk : ->`). The marker that opens a parameter (`*`, `**`, `&`) then has a `{% ... %}` node in front of it, so reading the first child missed it: a block parameter became a required positional one and a call that passes a block reported a missing argument named after it, while a splat parameter stopped absorbing extra arguments. The marker is now read past macro control and whitespace.
+
 - **A brace value's trailing call is parsed again** — `post("x", body: {...}.to_json)` orphaned the `.`: a named argument's brace value had no postfix tail, so the call after the literal fell outside the argument.
 
 - **A multi-line index argument is parsed again** — `enc(Bytes[\n  0x89, 0x50,\n])` failed at the closing bracket; a newline before `]` and a trailing comma in the range list are accepted now.

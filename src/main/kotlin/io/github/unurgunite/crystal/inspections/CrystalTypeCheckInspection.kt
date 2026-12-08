@@ -23,6 +23,7 @@ import io.github.unurgunite.crystal.type.CrystalExpressionTypeResolver
 import io.github.unurgunite.crystal.type.CrystalLocalScope
 import io.github.unurgunite.crystal.type.CrystalMethodLookup
 import io.github.unurgunite.crystal.type.CrystalTypeCompatibility
+import io.github.unurgunite.crystal.type.parameterMarker
 
 /**
  * Inspection that validates argument types against parameter type annotations
@@ -245,10 +246,9 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
     }
 
     private fun isSplatParameter(param: CrystalParameter): Boolean {
-        val children = param.node.getChildren(null)
-        val firstType = children.firstOrNull()?.elementType
-        return firstType == CrystalTypes.STAR || firstType == CrystalTypes.DOUBLE_STAR ||
-            firstType == CrystalTypes.AMPERSAND
+        val marker = parameterMarker(param)
+        return marker == CrystalTypes.STAR || marker == CrystalTypes.DOUBLE_STAR ||
+            marker == CrystalTypes.AMPERSAND
     }
 }
 
