@@ -270,7 +270,7 @@ object CrystalTypeInference {
         val methodName = bareCallMatch.groupValues[1]
         // Only if it starts with lowercase (method, not class)
         if (!methodName[0].isLowerCase()) return emptyList()
-        return inferReturnTypeOfMethodList(methodName, null, project)
+        return inferReturnTypeOfMethodList(methodName, null, project, expr.containingFile)
     }
 }
 
