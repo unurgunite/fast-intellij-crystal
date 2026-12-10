@@ -758,7 +758,7 @@ private bare_splat_separator ::= STAR &(COMMA | RPAREN | NEWLINE)
 // need a dedicated rule (a general bare-command `=` arg would wrongly swallow real assignments).
 property_macro ::= property_macro_name (bare_property_arg (COMMA NLS bare_property_arg)* | bare_property_arg) [block] {pin=1}
 
-private property_macro_name ::= "getter" | "getter?" | "setter" | "setter?" | "property" | "property?" | "class_getter" | "class_setter" | "class_property"
+private property_macro_name ::= "getter?" | "getter" | "setter?" | "setter" | "property?" | "property" | "class_getter?" | "class_getter" | "class_setter?" | "class_setter" | "class_property?" | "class_property"
 
 private bare_property_arg ::= [LPAREN] (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL) [COLON type_reference] [RPAREN] [ASSIGN expression]
 
