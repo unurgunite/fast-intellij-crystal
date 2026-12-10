@@ -1,6 +1,7 @@
 package io.github.unurgunite.crystal.type
 
 import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.stubs.StubIndex
@@ -86,6 +87,79 @@ internal object CrystalAliasLookup {
         com.intellij.openapi.util.Key.create<
             com.intellij.psi.util.CachedValue<MutableMap<String, String?>>,
         >("crystal.alias.targets")
+
+    /**
+     * [typeText] with every top-level alias member replaced by the alias body:
+     * a parameter declared `Value` where
+     * `alias Value = Nil | String | Hash(String, Value)` must accept a
+     * `Hash(String, X)`, while an unexpanded `Value` is only an unknown name.
+     * Nested positions are left alone -- an unknown name there is already
+     * accepted by the compatibility rules.
+     *
+     * The alias is looked up in [context]'s own file first: that is where the
+     * parameter is declared, so it is the alias the declaration names. A name
+     * declared in several files is never guessed at.
+     */
+    fun expandInType(
+        typeText: String,
+        context: PsiElement,
+        depth: Int = 2,
+    ): String {
+        val trimmed = typeText.trim()
+        if (depth <= 0 || trimmed.isEmpty()) return typeText
+        val members = CrystalMethodReturnTypeInference.splitTypeNames(trimmed)
+        if (members.size <= 1) return expandMember(trimmed, context, depth)
+        return members.joinToString(" | ") { expandMember(it.trim(), context, depth) }
+    }
+
+    private fun expandMember(
+        name: String,
+        context: PsiElement,
+        depth: Int,
+    ): String {
+        if (!isSimpleName(name)) return name
+        val body = scopedTarget(name, context) ?: return name
+        return expandInType(body, context, depth - 1)
+    }
+
+    /** `Foo`, but not `Foo(T)`, `A::Foo`, `Foo?`, `Foo*`, `T` or `_`. */
+    private fun isSimpleName(name: String): Boolean =
+        name.length > 1 &&
+            name.first().isLetter() &&
+            name.all { it.isLetterOrDigit() || it == '_' } &&
+            name != SELF_TYPE
+
+    /** Alias body declared in [context]'s file, or the only one in the project. */
+    private fun scopedTarget(
+        name: String,
+        context: PsiElement,
+    ): String? {
+        val hits =
+            StubIndex.getElements(
+                CrystalAliasIndex.KEY,
+                name,
+                context.project,
+                CrystalSearchScopes.project(context.project),
+                CrystalAliasDefinition::class.java,
+            )
+        if (hits.isEmpty()) return null
+        val ownFile = context.containingFile?.virtualFile
+        val sameFile = hits.filter { ownFile != null && it.containingFile?.virtualFile == ownFile }
+        val alias =
+            when {
+                sameFile.size == 1 -> sameFile.first()
+                hits.size == 1 -> hits.first()
+                else -> return null
+            }
+        return alias.typeReferenceList
+            .firstOrNull()
+            ?.text
+            ?.trim()
+            ?.ifEmpty { null }
+    }
+
+    /** The `self` type: never an alias name. */
+    private const val SELF_TYPE = "self"
 
     /** The aliased target of a concrete reference, for tests and diagnostics. */
     fun targetOf(reference: CrystalTypeReference?): String? = reference?.text
