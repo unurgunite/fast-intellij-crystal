@@ -2,6 +2,7 @@ package io.github.unurgunite.crystal.type
 
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.stubs.StubIndex
 import io.github.unurgunite.crystal.psi.CrystalMethodDefinition
@@ -18,11 +19,18 @@ object CrystalMethodReturnTypeInference {
      * Finds the return type(s) of a method by name. If [className] is provided, searches
      * within that class; otherwise project-wide. When no explicit return type is annotated,
      * infers from the method body. Union return annotations are preserved.
+     *
+     * A bare call ([className] null) only takes an answer from definitions in
+     * [contextFile] or from candidates that all agree: same-named methods in
+     * different files are different methods, and the call site cannot tell them
+     * apart. Unioning them (`String | Nil`) or taking the first one typed the
+     * caller's variable with an unrelated definition's return type.
      */
     fun inferReturnTypeOfMethodList(
         methodName: String,
         className: String?,
         project: Project,
+        contextFile: PsiFile? = null,
     ): List<String> {
         // `to_s` always yields String in Crystal (every overload). Short-circuit:
         // body-shape inference on an unannotated `to_s` would otherwise return
@@ -39,15 +47,31 @@ object CrystalMethodReturnTypeInference {
                     CrystalMethodDefinition::class.java,
                 ).toMutableList()
 
+        val sameFile = if (className == null) sameFileMethods(methods, contextFile) else emptyList()
+        val scoped = if (sameFile.isNotEmpty()) sameFile else methods
         val results = mutableListOf<String>()
-        for (method in methods) {
+        for (method in scoped) {
             if (className != null) {
                 val enclosing = CrystalMethodLookup.getEnclosingClassName(method)
                 if (enclosing != className) continue
             }
-            results.addAll(inferReturnTypeOfMethod(method))
+            val inferred = inferReturnTypeOfMethod(method)
+            // A bare call takes no partial answer: one candidate whose return
+            // type is unknown makes the whole set a guess.
+            if (className == null && sameFile.isEmpty() && inferred.isEmpty()) return emptyList()
+            results.addAll(inferred)
         }
+        if (className == null && sameFile.isEmpty() && results.distinct().size > 1) return emptyList()
         return results.distinct()
+    }
+
+    /** Definitions of the same name declared in [contextFile], if any. */
+    private fun sameFileMethods(
+        methods: List<CrystalMethodDefinition>,
+        contextFile: PsiFile?,
+    ): List<CrystalMethodDefinition> {
+        val file = contextFile?.virtualFile ?: return emptyList()
+        return methods.filter { it.containingFile?.virtualFile == file }
     }
 
     /** Return type of a single method: annotation first, body shape second. */

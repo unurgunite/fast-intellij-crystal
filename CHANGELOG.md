@@ -2,7 +2,21 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
-## [1.6.0] — Unreleased
+## [1.7.0] — Unreleased
+
+### Fixed
+
+- **A union alias parameter is compared by its body** — a parameter declared with an alias whose body is a union, `alias Value = Nil | String | Hash(String, Value)`, rejected the hash and array literals the alias accepts: the alias name reached the compatibility rules as an opaque name, and alias expansion only handled a *leading* alias in a qualified name (`HK::Controller`). Every top-level alias member of a parameter type is expanded now, resolved from the file that declares the parameter; a name declared in several files is left unexpanded rather than guessed.
+
+- **A parameter behind macro control keeps its marker** — a parameter list may hold macro control (`{% if flag?(:mt) %} delay : Int32 = 0, {% end %} &blk : ->`). The marker that opens a parameter (`*`, `**`, `&`) then has a `{% ... %}` node in front of it, so reading the first child missed it: a block parameter became a required positional one and a call that passes a block reported a missing argument named after it, while a splat parameter stopped absorbing extra arguments. The marker is now read past macro control and whitespace.
+
+- **A splat argument is not matched as one positional value** — `brush(:solid, *color, 0.5)` compared the whole tuple against the first parameter (`expected Float64, got {Float64, Float64, Float64}`) and then checked every later argument at the wrong position. Argument checking stops at the first splat or double splat: what it expands to is unknown, so neither it nor the arguments behind it are matched by position.
+
+- **A bare call's return type is not taken from another file** — a project-wide name lookup answered with whichever same-named definition came first, and when that one carried no return type, a single annotated definition elsewhere decided the type and typed the caller's local, so an array literal built from it came out `Array(Nil)`. A definition in the call's own file still wins; a name defined only elsewhere resolves only when nothing about it is unknown, and stays unknown otherwise.
+
+- **A class-level predicate property parses with a default** — `class_getter? ready = false`, and the `class_property?` / `class_setter?` forms, failed at the `=`: the grammar listed the class-level property macros without their `?` forms, so the declaration stopped there. The `?` forms are accepted now.
+
+## [1.6.0] — 2026-12-07
 
 ### Fixed
 

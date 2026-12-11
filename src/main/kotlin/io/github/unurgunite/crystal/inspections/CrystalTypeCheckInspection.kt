@@ -15,6 +15,7 @@ import io.github.unurgunite.crystal.psi.CrystalMethodDefinition
 import io.github.unurgunite.crystal.psi.CrystalParameter
 import io.github.unurgunite.crystal.psi.CrystalStatement
 import io.github.unurgunite.crystal.psi.CrystalTypes
+import io.github.unurgunite.crystal.type.CrystalAliasLookup
 import io.github.unurgunite.crystal.type.CrystalCallArguments
 import io.github.unurgunite.crystal.type.CrystalCallArguments.ArgumentInfo
 import io.github.unurgunite.crystal.type.CrystalCallArguments.DotCallInfo
@@ -23,6 +24,7 @@ import io.github.unurgunite.crystal.type.CrystalExpressionTypeResolver
 import io.github.unurgunite.crystal.type.CrystalLocalScope
 import io.github.unurgunite.crystal.type.CrystalMethodLookup
 import io.github.unurgunite.crystal.type.CrystalTypeCompatibility
+import io.github.unurgunite.crystal.type.parameterMarker
 
 /**
  * Inspection that validates argument types against parameter type annotations
@@ -84,13 +86,7 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
         val methods = CrystalOverloadEvaluator.findCandidateMethods(methodName, callExpr.project)
         if (methods.isEmpty()) return
 
-        // Check each value argument against all overloads (block bodies carry
-        // no value type). NOTE: argIndex counts the block marker too, so
-        // overload arity math must use value-only indexing — see
-        // collectsExpectedType below.
-        for ((argIndex, argInfo) in arguments.withIndex()) {
-            checkValueArgument(argInfo, argIndex, methods, holder)
-        }
+        checkArguments(arguments, methods, holder)
     }
 
     /**
@@ -110,21 +106,28 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
         if (methods.isEmpty()) return
 
         // Reuse the same type-checking logic (block bodies carry no value type).
-        for ((argIndex, argInfo) in arguments.withIndex()) {
-            checkValueArgument(argInfo, argIndex, methods, holder)
-        }
+        checkArguments(arguments, methods, holder)
     }
 
-    /** One value argument against every overload; block markers skipped silently. */
-    private fun checkValueArgument(
-        argInfo: ArgumentInfo,
-        argIndex: Int,
+    /**
+     * Checks positional arguments up to the first splat; block markers carry no
+     * value type and are skipped.
+     *
+     * A splat is not one value: `*color` from a `Tuple(Float64, Float64,
+     * Float64)` fills three parameters, so neither it nor anything after it has
+     * a known parameter position — comparing it as a single positional argument
+     * reported the whole tuple against the first parameter's type.
+     */
+    private fun checkArguments(
+        arguments: List<ArgumentInfo>,
         methods: List<CrystalMethodDefinition>,
         holder: ProblemsHolder,
     ) {
-        if (argInfo.isBlock) return
-        val resolvedType = CrystalExpressionTypeResolver.resolveType(argInfo.expression) ?: return
-        checkArgumentAgainstOverloads(argInfo, argIndex, methods, resolvedType, holder)
+        for ((argIndex, argInfo) in arguments.withIndex()) {
+            if (argInfo.isSplat || argInfo.isDoubleSplat) return
+            val resolvedType = if (argInfo.isBlock) null else CrystalExpressionTypeResolver.resolveType(argInfo.expression)
+            if (resolvedType != null) checkArgumentAgainstOverloads(argInfo, argIndex, methods, resolvedType, holder)
+        }
     }
 
     /**
@@ -194,7 +197,11 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
     ): Boolean {
         if (isSplatParameter(param)) return true
         // No type annotation → duck typing, always compatible
-        val paramType = param.typeReference?.text ?: return true
+        val declaredType = param.typeReference?.text ?: return true
+        // An alias member (`Value`, `Type`) is expanded here: the compatibility
+        // rules treat an unknown name as lenient, but a union whose member is an
+        // alias would reject every argument the alias body actually accepts.
+        val paramType = CrystalAliasLookup.expandInType(declaredType, param)
         return CrystalTypeCompatibility.isCompatible(
             resolvedType.typeName,
             paramType,
@@ -245,10 +252,9 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
     }
 
     private fun isSplatParameter(param: CrystalParameter): Boolean {
-        val children = param.node.getChildren(null)
-        val firstType = children.firstOrNull()?.elementType
-        return firstType == CrystalTypes.STAR || firstType == CrystalTypes.DOUBLE_STAR ||
-            firstType == CrystalTypes.AMPERSAND
+        val marker = parameterMarker(param)
+        return marker == CrystalTypes.STAR || marker == CrystalTypes.DOUBLE_STAR ||
+            marker == CrystalTypes.AMPERSAND
     }
 }
 

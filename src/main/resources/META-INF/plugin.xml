@@ -105,6 +105,14 @@
 ]]></description>
 
     <change-notes><![CDATA[
+<h3>1.7.0</h3>
+<ul>
+  <li><b>A union alias parameter is compared by its body</b> — a parameter declared with <code>alias Value = Nil | String | Hash(String, Value)</code> accepts the hash and array literals the alias allows</li>
+  <li><b>A parameter marker behind macro control is read</b> — a block or splat parameter after <code>{% if %} delay : Int32 = 0, {% end %}</code> keeps its marker, so a call that passes a block no longer reports the parameter as missing and a splat still absorbs extra arguments</li>
+  <li><b>A splat argument is no longer matched as one positional value</b> — <code>brush(:solid, *color, 0.5)</code> is not compared against the first parameter, and the arguments behind it are not checked at the wrong position</li>
+  <li><b>A bare call no longer takes its return type from another file</b> — a name defined only elsewhere stays unknown when something about it is unknown, so an array built from its result is no longer <code>Array(Nil)</code></li>
+  <li><b>A class-level predicate property parses with a default</b> — <code>class_getter? ready = false</code>, and the <code>class_property?</code> / <code>class_setter?</code> forms, no longer stop at <code>=</code></li>
+</ul>
 <h3>1.6.0</h3>
 <ul>
   <li><b>A brace value's trailing call is an argument again</b> — <code>post("x", body: {...}.to_json)</code> no longer loses the call after the literal</li>

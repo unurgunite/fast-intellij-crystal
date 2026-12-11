@@ -7,6 +7,7 @@ import io.github.unurgunite.crystal.psi.util.extractParameterName
 import io.github.unurgunite.crystal.stubs.CrystalMethodIndex
 import io.github.unurgunite.crystal.type.CrystalCallArguments.ArgumentInfo
 import io.github.unurgunite.crystal.type.CrystalSearchScopes
+import io.github.unurgunite.crystal.type.parameterMarker
 
 /**
  * Overload matching for arity checks: evaluates each candidate signature against
@@ -244,12 +245,7 @@ internal object CrystalOverloadEvaluator {
         param: CrystalParameter,
         regularParams: MutableList<ParamInfo>,
     ): ParamMarker? {
-        val prefix =
-            param.node
-                .getChildren(null)
-                .firstOrNull()
-                ?.elementType
-        when (prefix) {
+        when (parameterMarker(param)) {
             // &block — skip
             CrystalTypes.AMPERSAND -> return null
 

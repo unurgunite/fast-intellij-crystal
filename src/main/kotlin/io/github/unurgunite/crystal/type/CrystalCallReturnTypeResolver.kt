@@ -131,15 +131,7 @@ object CrystalCallReturnTypeResolver {
         }
         val indexes = projectReturnTypes(project)
         if (indexes.byName.containsKey(methodName)) return indexes.byName[methodName]
-        val computed =
-            StubIndex
-                .getElements(
-                    CrystalMethodIndex.KEY,
-                    methodName,
-                    project,
-                    CrystalSearchScopes.project(project),
-                    CrystalMethodDefinition::class.java,
-                ).firstNotNullOfOrNull { firstAnnotatedReturnType(it) }
+        val computed = agreedProjectReturnType(methodName, project)
         indexes.byName[methodName] = computed
         return computed
     }
@@ -286,6 +278,42 @@ object CrystalCallReturnTypeResolver {
             .buildQualifiedNameFromStub(parent)
             ?.takeIf { it.contains("::") || it.isNotEmpty() }
     }
+}
+
+/**
+ * The return type every definition of [methodName] in the project agrees
+ * on, or null when they do not.
+ *
+ * A bare call with no receiver is dispatched to one of them, and which one
+ * is not knowable from the name: a helper declared without an annotation in
+ * one file and a same-named `: Nil` definition in another library are two
+ * different methods, so taking the annotated one typed the caller's
+ * variable `Nil` and every later use of it mismatched. Agreement is
+ * required — a definition that declares no return type says nothing about
+ * the call, so the answer stays unknown.
+ */
+private fun agreedProjectReturnType(
+    methodName: String,
+    project: Project,
+): String? {
+    var agreed: String? = null
+    val methods =
+        StubIndex.getElements(
+            CrystalMethodIndex.KEY,
+            methodName,
+            project,
+            CrystalSearchScopes.project(project),
+            CrystalMethodDefinition::class.java,
+        )
+    for (method in methods) {
+        val returnType = firstAnnotatedReturnType(method) ?: return null
+        if (agreed == null) {
+            agreed = returnType
+        } else if (agreed != returnType) {
+            return null
+        }
+    }
+    return agreed
 }
 
 /**

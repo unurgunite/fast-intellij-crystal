@@ -2,6 +2,8 @@ package io.github.unurgunite.crystal.type
 
 import com.intellij.lang.ASTNode
 import com.intellij.psi.PsiElement
+import com.intellij.psi.TokenType
+import com.intellij.psi.tree.IElementType
 import io.github.unurgunite.crystal.psi.CrystalArgument
 import io.github.unurgunite.crystal.psi.CrystalBareArgument
 import io.github.unurgunite.crystal.psi.CrystalBareArgumentList
@@ -12,6 +14,7 @@ import io.github.unurgunite.crystal.psi.CrystalCallArgs
 import io.github.unurgunite.crystal.psi.CrystalDotCallAccess
 import io.github.unurgunite.crystal.psi.CrystalExpression
 import io.github.unurgunite.crystal.psi.CrystalMethodCallExpression
+import io.github.unurgunite.crystal.psi.CrystalParameter
 import io.github.unurgunite.crystal.psi.CrystalTypes
 import io.github.unurgunite.crystal.psi.util.CrystalPsiUtils
 
@@ -377,6 +380,20 @@ private fun extractShapedArgInfo(arg: PsiElement): CrystalCallArguments.Argument
         expression = valueExpression,
     )
 }
+
+/**
+ * The marker that opens a parameter (`*`, `**`, `&`), or null for a plain one.
+ *
+ * A parameter list may contain macro control (`{% if %} delay : Int32 = 0,
+ * {% end %} &blk : ->`), which puts a `{% ... %}` node in front of the
+ * marker — reading only the first child then misses the `&` and the block
+ * parameter looks like a required positional one.
+ */
+internal fun parameterMarker(param: CrystalParameter): IElementType? =
+    param.node
+        .getChildren(null)
+        .firstOrNull { it.elementType != CrystalTypes.MACRO_CONTROL && it.elementType != TokenType.WHITE_SPACE }
+        ?.elementType
 
 /** Prefix-token shape of one argument's children (file-level: detekt budget). */
 private fun shapeFlags(children: Array<com.intellij.lang.ASTNode>): ArgShapeFlags {
