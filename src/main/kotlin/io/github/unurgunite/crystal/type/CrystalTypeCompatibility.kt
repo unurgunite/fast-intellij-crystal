@@ -317,10 +317,12 @@ object CrystalTypeCompatibility {
         while (wrapsWhole(trimmed)) {
             trimmed = trimmed.substring(1, trimmed.lastIndex).trim()
         }
-        // `{A, B}` is sugar for `Tuple(A, B)`: a tuple literal resolves to
-        // `Tuple(Int32, Int32)` while the parameter says `{Int32, Int32}`.
+        // `{A, B}` is sugar for `Tuple(A, B)` and `{a: A}` for `NamedTuple(a: A)`:
+        // a brace literal resolves to one of those while the parameter says `{...}`.
         if (trimmed.length > 1 && trimmed.startsWith("{") && trimmed.endsWith("}")) {
-            return "Tuple(" + trimmed.substring(1, trimmed.length - 1) + ")"
+            val inner = trimmed.substring(1, trimmed.length - 1)
+            val base = if (inner.contains(':')) "NamedTuple" else "Tuple"
+            return "$base($inner)"
         }
         return TYPE_ALIASES[trimmed] ?: trimmed
     }
