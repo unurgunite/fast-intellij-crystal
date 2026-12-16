@@ -95,4 +95,68 @@ class CrystalTypeCheckQualifiedReceiverTest : BasePlatformTestCase() {
         )
         myFixture.checkHighlighting()
     }
+
+    fun testQualifiedClassMethodDoesNotBorrowSameShortNameReturnType() {
+        myFixture.enableInspections(CrystalTypeCheckInspection())
+        myFixture.addFileToProject(
+            "lib/beta_parser.cr",
+            """
+            module Beta
+              class Parser
+                def self.parse(s : String) : Array(Array(String))
+                end
+              end
+            end
+            """.trimIndent(),
+        )
+        myFixture.configureByText(
+            "test.cr",
+            """
+            module Alpha
+              class Node
+              end
+              class Parser
+                def self.parse
+                end
+              end
+            end
+            def run(node : Alpha::Node)
+            end
+            run(Alpha::Parser.new("").parse)
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
+    fun testQualifiedClassMethodUsesItsOwnReturnType() {
+        myFixture.enableInspections(CrystalTypeCheckInspection())
+        myFixture.addFileToProject(
+            "lib/beta_parser.cr",
+            """
+            module Beta
+              class Parser
+                def self.parse(s : String) : Array(Array(String))
+                end
+              end
+            end
+            """.trimIndent(),
+        )
+        myFixture.configureByText(
+            "test.cr",
+            """
+            module Alpha
+              class Node
+              end
+              class Parser
+                def self.parse(s : String) : Alpha::Node
+                end
+              end
+            end
+            def run(node : Alpha::Node)
+            end
+            run(Alpha::Parser.parse(""))
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
 }
