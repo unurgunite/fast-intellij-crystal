@@ -4,12 +4,14 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import io.github.unurgunite.crystal.inspections.CrystalUnusedVarCollect.AssignmentInfo
+import io.github.unurgunite.crystal.psi.CrystalAssignment
 import io.github.unurgunite.crystal.psi.CrystalBeginStatement
 import io.github.unurgunite.crystal.psi.CrystalBlock
 import io.github.unurgunite.crystal.psi.CrystalCaseStatement
 import io.github.unurgunite.crystal.psi.CrystalForStatement
 import io.github.unurgunite.crystal.psi.CrystalIfStatement
 import io.github.unurgunite.crystal.psi.CrystalMacroControl
+import io.github.unurgunite.crystal.psi.CrystalPostfixModifier
 import io.github.unurgunite.crystal.psi.CrystalProcLiteral
 import io.github.unurgunite.crystal.psi.CrystalSelectStatement
 import io.github.unurgunite.crystal.psi.CrystalTypes
@@ -83,9 +85,20 @@ internal object CrystalUnusedVarReads {
      * always executes.
      */
     private fun isInConditionalBranch(element: PsiElement): Boolean {
-        var current: PsiElement? = element.parent
+        var current: PsiElement? = element
         while (current != null) {
-            if (isConditionalConstruct(current)) return true
+            if (current !== element && isConditionalConstruct(current)) return true
+            // `x = y if cond` keeps the modifier as a child of the assignment
+            // rather than wrapping it, so the ancestor walk never sees a
+            // conditional construct for it.
+            if (current is CrystalPostfixModifier ||
+                (
+                    current is CrystalAssignment &&
+                        PsiTreeUtil.findChildOfType(current, CrystalPostfixModifier::class.java) != null
+                )
+            ) {
+                return true
+            }
             current = current.parent
         }
         return isInsideMacroBlock(element)
