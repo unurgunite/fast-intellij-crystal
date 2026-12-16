@@ -7,11 +7,17 @@ import com.intellij.psi.PsiElement;
 
 public interface CrystalLibExternalVar extends PsiElement {
 
+  @NotNull
+  List<CrystalArgument> getArgumentList();
+
   @Nullable
   CrystalArrayLiteral getArrayLiteral();
 
   @Nullable
   CrystalAsmExpression getAsmExpression();
+
+  @NotNull
+  List<CrystalAssignment> getAssignmentList();
 
   @Nullable
   CrystalBareCommandExpression getBareCommandExpression();
@@ -30,6 +36,9 @@ public interface CrystalLibExternalVar extends PsiElement {
 
   @Nullable
   CrystalCommandExpression getCommandExpression();
+
+  @NotNull
+  List<CrystalDotCallAccess> getDotCallAccessList();
 
   @NotNull
   List<CrystalExpression> getExpressionList();
@@ -61,8 +70,8 @@ public interface CrystalLibExternalVar extends PsiElement {
   @NotNull
   List<CrystalMacroControl> getMacroControlList();
 
-  @Nullable
-  CrystalMacroInterpolation getMacroInterpolation();
+  @NotNull
+  List<CrystalMacroInterpolation> getMacroInterpolationList();
 
   @Nullable
   CrystalMethodCallExpression getMethodCallExpression();

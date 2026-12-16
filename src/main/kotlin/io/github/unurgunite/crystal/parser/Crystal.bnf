@@ -1314,6 +1314,12 @@ private primary_expression ::= grouped_expression
                              // (A general type-as-value arm here broke 5
                              // resolution tests — do not widen it.)
                              | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE)
+                             // Typed brace literal in positional value position:
+                             // `Type{"k" => v}` has no named-argument colon in
+                             // front of it. `named_type_brace` requires at least
+                             // one `::` (or a `{` right after the path) and fails
+                             // cleanly otherwise, so plain constants are untouched.
+                             | named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
                              | namespace_access
                              | method_call_expression
                              | bare_command_expression

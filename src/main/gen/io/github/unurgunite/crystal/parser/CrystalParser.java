@@ -12276,6 +12276,12 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   //                              // (A general type-as-value arm here broke 5
   //                              // resolution tests — do not widen it.)
   //                              | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE)
+  //                              // Typed brace literal in positional value position:
+  //                              // `Type{"k" => v}` has no named-argument colon in
+  //                              // front of it. `named_type_brace` requires at least
+  //                              // one `::` (or a `{` right after the path) and fails
+  //                              // cleanly otherwise, so plain constants are untouched.
+  //                              | named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
   //                              | namespace_access
   //                              | method_call_expression
   //                              | bare_command_expression
@@ -12314,6 +12320,7 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     if (!result_) result_ = tuple_literal(builder_, level_ + 1);
     if (!result_) result_ = proc_literal(builder_, level_ + 1);
     if (!result_) result_ = primary_expression_7(builder_, level_ + 1);
+    if (!result_) result_ = primary_expression_8(builder_, level_ + 1);
     if (!result_) result_ = namespace_access(builder_, level_ + 1);
     if (!result_) result_ = method_call_expression(builder_, level_ + 1);
     if (!result_) result_ = bare_command_expression(builder_, level_ + 1);
@@ -12426,6 +12433,39 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     if (!result_) result_ = consumeToken(builder_, SEMICOLON);
     if (!result_) result_ = consumeToken(builder_, LBRACE);
     return result_;
+  }
+
+  // named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+  private static boolean primary_expression_8(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "primary_expression_8")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_);
+    result_ = named_type_brace(builder_, level_ + 1);
+    result_ = result_ && primary_expression_8_1(builder_, level_ + 1);
+    result_ = result_ && primary_expression_8_2(builder_, level_ + 1);
+    exit_section_(builder_, marker_, null, result_);
+    return result_;
+  }
+
+  // hash_literal | tuple_literal | array_literal
+  private static boolean primary_expression_8_1(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "primary_expression_8_1")) return false;
+    boolean result_;
+    result_ = hash_literal(builder_, level_ + 1);
+    if (!result_) result_ = tuple_literal(builder_, level_ + 1);
+    if (!result_) result_ = array_literal(builder_, level_ + 1);
+    return result_;
+  }
+
+  // postfix_op*
+  private static boolean primary_expression_8_2(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "primary_expression_8_2")) return false;
+    while (true) {
+      int pos_ = current_position_(builder_);
+      if (!postfix_op(builder_, level_ + 1)) break;
+      if (!empty_element_parsed_guard_(builder_, "primary_expression_8_2", pos_)) break;
+    }
+    return true;
   }
 
   /* ********************************************************** */
