@@ -331,6 +331,19 @@ class CrystalTypeCompatibilityTest : TestCase() {
         assertFalse(compat("Tuple(String)", "{url: String}"))
     }
 
+    fun testUnknownGenericBaseIsLenient() {
+        // An include or superclass cannot be seen from text alone.
+        assertTrue(compat("View(Nil)", "ViewBase"))
+        assertTrue(compat("Mapping::Class(T)", "Mapping::ClassInterface"))
+        assertTrue(compat("ArrayCollection(CmsGroup)", "Collection"))
+        // A placeholder parameter accepts any argument.
+        assertTrue(compat("ArrayCollection(CmsGroup)", "T"))
+        assertTrue(compat("Array(Int32)", "T"))
+        // Known containers still report definite mismatches.
+        assertFalse(compat("Hash(String, Int32)", "Array(Int32)"))
+        assertFalse(compat("Array(Int32)", "String"))
+    }
+
     fun testTupleSugarElementMismatchStillReported() {
         assertFalse(compat("Array(Tuple(String, Int32))", "Array({String, Bool})"))
     }
