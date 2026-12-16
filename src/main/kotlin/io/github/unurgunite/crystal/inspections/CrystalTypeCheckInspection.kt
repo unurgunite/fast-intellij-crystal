@@ -202,6 +202,10 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
         // rules treat an unknown name as lenient, but a union whose member is an
         // alias would reject every argument the alias body actually accepts.
         val paramType = CrystalAliasLookup.expandInType(declaredType, param)
+        // The argument may BE the alias (`Reachable` where `Reachable` is
+        // declared): comparing its body against the alias name reports the
+        // identical name back at the user.
+        if (paramType != declaredType && sameTypeText(resolvedType.typeName, declaredType)) return true
         return CrystalTypeCompatibility.isCompatible(
             resolvedType.typeName,
             paramType,
@@ -283,3 +287,13 @@ private fun isSkippedMethodCall(
 ): Boolean =
     CrystalLocalScope.isLocalVariableOrParameter(callExpr, methodName) ||
         CrystalLocalScope.isSpecMatcherCall(methodName)
+
+/** Same type written with or without a namespace or trailing `?`. */
+private fun sameTypeText(
+    argType: String,
+    declaredType: String,
+): Boolean {
+    val a = argType.trim().removeSuffix("?")
+    val d = declaredType.trim().removePrefix("::").removeSuffix("?")
+    return a == d || a.substringAfterLast("::") == d.substringAfterLast("::")
+}

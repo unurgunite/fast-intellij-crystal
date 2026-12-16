@@ -96,9 +96,9 @@ internal object CrystalAliasLookup {
      * Nested positions are left alone -- an unknown name there is already
      * accepted by the compatibility rules.
      *
-     * The alias is looked up in [context]'s own file first: that is where the
+     * The alias is looked up only in [context]'s own file: that is where the
      * parameter is declared, so it is the alias the declaration names. A name
-     * declared in several files is never guessed at.
+     * declared elsewhere belongs to another namespace and is never guessed at.
      */
     fun expandInType(
         typeText: String,
@@ -129,7 +129,7 @@ internal object CrystalAliasLookup {
             name.all { it.isLetterOrDigit() || it == '_' } &&
             name != SELF_TYPE
 
-    /** Alias body declared in [context]'s file, or the only one in the project. */
+    /** Alias body declared in [context]'s file; a name declared elsewhere is not guessed at. */
     private fun scopedTarget(
         name: String,
         context: PsiElement,
@@ -148,7 +148,6 @@ internal object CrystalAliasLookup {
         val alias =
             when {
                 sameFile.size == 1 -> sameFile.first()
-                hits.size == 1 -> hits.first()
                 else -> return null
             }
         return alias.typeReferenceList

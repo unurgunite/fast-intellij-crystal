@@ -83,6 +83,46 @@ class CrystalAliasUnionParameterTest : BasePlatformTestCase() {
         assertTrue(mismatches().none { it.contains("expected 'Value'") })
     }
 
+    /** An alias declared in another file belongs to that file's namespace. */
+    fun testAliasFromAnotherFileIsNotExpanded() {
+        myFixture.addFileToProject("other.cr", "alias Context = Array(String)\n")
+        myFixture.configureByText(
+            "test.cr",
+            """
+            def take(v : Context)
+            end
+
+            def run
+              c = Context.new
+              take(c)
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
+    /** Passing the alias itself must not be compared against its expanded body. */
+    fun testArgumentOfAliasTypeIsAccepted() {
+        myFixture.configureByText(
+            "test.cr",
+            """
+            alias Value = Set(String)
+
+            def make : Value
+              Set(String).new
+            end
+
+            def take(v : Value)
+            end
+
+            def run
+              take(make)
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     private fun mismatches(): List<String> =
         myFixture
             .doHighlighting()
