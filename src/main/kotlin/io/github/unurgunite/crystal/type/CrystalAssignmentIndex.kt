@@ -41,7 +41,11 @@ internal object CrystalAssignmentIndex {
     /** All assignments of [file] grouped by exact LHS target text, in document order. */
     private fun indexFile(file: PsiFile): Map<String, List<CrystalAssignment>> {
         val byName = LinkedHashMap<String, MutableList<CrystalAssignment>>()
-        for (assignment in PsiTreeUtil.collectElementsOfType(file, CrystalAssignment::class.java)) {
+        val plain =
+            PsiTreeUtil
+                .collectElementsOfType(file, CrystalAssignment::class.java)
+                .filter { CrystalAssignmentTarget.isPlainTarget(it) }
+        for (assignment in plain) {
             val target = CrystalAssignmentTarget.targetText(assignment) ?: continue
             byName.getOrPut(target) { ArrayList() }.add(assignment)
         }
