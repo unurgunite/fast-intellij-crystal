@@ -231,6 +231,28 @@ object CrystalCallReturnTypeResolver {
             "to_f" to "Float64",
             "to_f32" to "Float32",
             "to_f64" to "Float64",
+            // Any-style casting readers (JSON::Any, YAML::Any): the element
+            // shape is fixed regardless of the receiver.
+            "as_a" to "Array(JSON::Any)",
+            "as_a?" to "Array(JSON::Any)?",
+            "as_h" to "Hash(String, JSON::Any)",
+            "as_h?" to "Hash(String, JSON::Any)?",
+            "as_s" to "String",
+            "as_s?" to "String?",
+            "as_i" to "Int64",
+            "as_i?" to "Int64?",
+            "as_i64" to "Int64",
+            "as_i64?" to "Int64?",
+            "as_u64" to "UInt64",
+            "as_u64?" to "UInt64?",
+            "as_f" to "Float64",
+            "as_f?" to "Float64?",
+            "as_f64" to "Float64",
+            "as_f64?" to "Float64?",
+            "as_bool" to "Bool",
+            "as_bool?" to "Bool?",
+            "as_nil" to "Nil",
+            "as_nil?" to "Nil?",
         )
 
     /**
