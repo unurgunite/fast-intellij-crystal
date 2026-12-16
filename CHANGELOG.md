@@ -2,6 +2,12 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
+## [1.8.0] — Unreleased
+
+### Fixed
+
+- **Type checking no longer reports valid code** — alias scope, tuple indexing, named-tuple sugar and unknown generic bases are tightened so the inspections stop flagging code the compiler accepts.
+
 ## [1.7.0] — Unreleased
 
 ### Fixed
