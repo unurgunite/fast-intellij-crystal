@@ -323,6 +323,14 @@ class CrystalTypeCompatibilityTest : TestCase() {
         assertTrue(compat("Array(Tuple(String, Bool))", "Array({String, Bool})"))
     }
 
+    fun testLabelSugarBraceIsNamedTuple() {
+        assertTrue(compat("NamedTuple(url: String, geo: String)", "{url: String, geo: String}"))
+        assertTrue(compat("Array(NamedTuple(url: String))", "Array({url: String})"))
+        assertFalse(compat("NamedTuple(url: String)", "{url: String, geo: String}"))
+        // A plain tuple is not a named tuple.
+        assertFalse(compat("Tuple(String)", "{url: String}"))
+    }
+
     fun testTupleSugarElementMismatchStillReported() {
         assertFalse(compat("Array(Tuple(String, Int32))", "Array({String, Bool})"))
     }
