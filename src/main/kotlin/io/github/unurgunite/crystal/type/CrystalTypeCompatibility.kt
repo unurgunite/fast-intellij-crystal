@@ -30,6 +30,37 @@ object CrystalTypeCompatibility {
         )
 
     /**
+     * Builtin containers and core types whose generic base we can compare
+     * confidently. Any other base name could be an include, a superclass or a
+     * type alias, so a generic of that name against a different bare name is
+     * never reported as a definite mismatch.
+     */
+    private val KNOWN_GENERIC_BASES =
+        setOf(
+            "Array",
+            "Hash",
+            "Set",
+            "Tuple",
+            "NamedTuple",
+            "Slice",
+            "StaticArray",
+            "Deque",
+            "Range",
+            "Iterator",
+            "Enumerable",
+            "Indexable",
+            "Proc",
+            "Path",
+            "Time",
+        )
+
+    /** True when [name]'s base is a known builtin or core container. */
+    internal fun isKnownTypeBase(name: String): Boolean {
+        val short = name.trim().removePrefix("::").substringAfterLast("::")
+        return short in KNOWN_BUILTINS || short in KNOWN_GENERIC_BASES
+    }
+
+    /**
      * Modules that are not invariant containers: an `Array` and a `Tuple` both
      * satisfy `Enumerable(T)` and `Indexable(T)`, so element types must not be
      * compared by the generic invariance rule.
@@ -274,7 +305,7 @@ object CrystalTypeCompatibility {
      * Concrete types (`String`, `Int32`, `Hash(...)`) never qualify —
      * only bare variables do.
      */
-    private fun isUnboundTypeVariable(name: String): Boolean {
+    internal fun isUnboundTypeVariable(name: String): Boolean {
         val trimmed = name.trim()
         if (trimmed.length == 1 && trimmed[0].isUpperCase()) return true
         if (trimmed.length == 2 && trimmed[0].isUpperCase() && trimmed[1].isDigit()) return true
@@ -409,7 +440,16 @@ internal object BareGenericCheck {
         }
         val paramBase = normalizedParam.substringBefore("(").trim()
         val argBase = argType.substringBefore("(").trim()
-        if (!CrystalTypeCompatibility.sameGenericBase(paramBase, argBase)) return false
+        if (!CrystalTypeCompatibility.sameGenericBase(paramBase, argBase)) {
+            // A placeholder accepts any argument; a generic against an
+            // unrelated unknown name could be an include or subtype
+            // (`View(T)` fits `ViewBase`), so stay lenient there too.
+            return CrystalTypeCompatibility.isUnboundTypeVariable(normalizedParam) ||
+                (
+                    !CrystalTypeCompatibility.isKnownTypeBase(paramBase) &&
+                        !CrystalTypeCompatibility.isKnownTypeBase(argBase)
+                )
+        }
         return paramBase.firstOrNull()?.isUpperCase() == true
     }
 
