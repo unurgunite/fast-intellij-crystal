@@ -118,21 +118,41 @@ object CrystalCollectionTypeResolver {
         receiverType: String,
         indexText: String,
     ): ResolvedType? {
-        if (receiverType.startsWith("Tuple(")) {
+        // `{A, B}?` and `{a: A}` are sugar for `Tuple`/`NamedTuple`: a nilable
+        // tuple still indexes to its members.
+        val bare = normalizeIndexedReceiver(receiverType)
+        if (bare.startsWith("Tuple(")) {
             val index = indexText.toIntOrNull() ?: return null
-            val members = tupleMembers(receiverType)
+            val members = tupleMembers(bare)
             // Negative indexes count from the end, as in Crystal.
             val resolved = if (index < 0) members.getOrNull(members.size + index) else members.getOrNull(index)
             return resolved?.let { ResolvedType(it) }
         }
-        if (receiverType.startsWith(NAMED_TUPLE_PREFIX)) return namedTupleElementType(receiverType, indexText)
-        val generic = receiverType.removeSuffix("?").substringBefore('(')
+        if (bare.startsWith(NAMED_TUPLE_PREFIX)) return namedTupleElementType(bare, indexText)
+        val generic = bare.substringBefore('(')
         if (generic !in INDEXABLE_GENERICS) return null
         return io.github.unurgunite.crystal.type.CrystalMethodReturnTypeInference
-            .splitTypeNames(receiverType.removeSuffix("?").substringAfter('(', "").removeSuffix(")"))
+            .splitTypeNames(bare.substringAfter('(', "").removeSuffix(")"))
             .firstOrNull()
             ?.trim()
             ?.let { ResolvedType(it) }
+    }
+
+    /**
+     * `{A, B}?` → `Tuple(A, B)` and `{a: A}?` → `NamedTuple(a: A)`. A `?`
+     * suffix is dropped rather than narrowing the element: preferring a
+     * possibly-nil result over a wrong mismatch matches the resolver's rule.
+     * shortcut: no nil-narrowing after an early-return guard; upgrade when a
+     * nilable guarded tuple is reported.
+     */
+    private fun normalizeIndexedReceiver(type: String): String {
+        val bare = type.trim().removeSuffix("?")
+        if (bare.length > 1 && bare.startsWith("{") && bare.endsWith("}")) {
+            val inner = bare.substring(1, bare.length - 1)
+            val base = if (inner.contains(':')) "NamedTuple" else "Tuple"
+            return "$base($inner)"
+        }
+        return bare
     }
 
     private const val NAMED_TUPLE_PREFIX = "NamedTuple("

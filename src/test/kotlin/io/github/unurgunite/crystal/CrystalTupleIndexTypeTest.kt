@@ -43,6 +43,24 @@ class CrystalTupleIndexTypeTest : BasePlatformTestCase() {
         assertEquals("Int32", typeOf("values[0]", file))
     }
 
+    fun testNilableTupleSugarIndexPicksMember() {
+        val file =
+            myFixture.configureByText(
+                "test.cr",
+                "def run(row : {Int64, String, Int32}?)\n  first = row[0]\n  puts first\nend\n",
+            )
+        assertEquals("Int64", typeOf("row[0]", file))
+    }
+
+    fun testNilableNamedTupleKeyPicksMember() {
+        val file =
+            myFixture.configureByText(
+                "test.cr",
+                "def run(target : {attempt: Int32, name: String}?)\n  value = target[:attempt]\n  puts value\nend\n",
+            )
+        assertEquals("Int32", typeOf("target[:attempt]", file))
+    }
+
     private fun typeOf(
         text: String,
         file: com.intellij.psi.PsiFile,
