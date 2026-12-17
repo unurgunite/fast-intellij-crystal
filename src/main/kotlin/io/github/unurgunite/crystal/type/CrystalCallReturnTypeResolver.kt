@@ -41,7 +41,7 @@ object CrystalCallReturnTypeResolver {
         resolveToJsonReturnType(expr)?.let { return it }
 
         // Pattern: Klasse.method(...) → look up return type
-        resolveClassMethodReturnType(text, expr.project, expr.containingFile)?.let { return it }
+        resolveClassMethodReturnType(text, expr.project)?.let { return it }
 
         // Pattern: method_name(...) → look up return type
         val methodName = extractMethodName(expr)
@@ -88,7 +88,6 @@ object CrystalCallReturnTypeResolver {
     private fun resolveClassMethodReturnType(
         text: String,
         project: Project,
-        contextFile: PsiFile?,
     ): ResolvedType? {
         val classMethodPattern = Regex("""^([A-Z]\w*(?:::\w+)*)\.(\w+)(?:\(.*\))?$""", RegexOption.DOT_MATCHES_ALL)
         val classMethodMatch = classMethodPattern.find(text) ?: return null
@@ -98,11 +97,7 @@ object CrystalCallReturnTypeResolver {
         // Class-scoped first (`URI.parse` must take URI.parse, not a
         // same-named overload from another class): the project-wide
         // first hit ignores the receiver class entirely.
-        lookupReturnTypeInClass(methodName, className.substringAfterLast("::"), project)?.let {
-            return ResolvedType(it)
-        }
-        val returnType = lookupReturnType(methodName, project, contextFile) ?: return null
-        return ResolvedType(returnType)
+        return lookupReturnTypeInClass(methodName, className, project)?.let { ResolvedType(it) }
     }
 
     private fun extractMethodName(expr: PsiElement): String? {
@@ -231,6 +226,28 @@ object CrystalCallReturnTypeResolver {
             "to_f" to "Float64",
             "to_f32" to "Float32",
             "to_f64" to "Float64",
+            // Any-style casting readers (JSON::Any, YAML::Any): the element
+            // shape is fixed regardless of the receiver.
+            "as_a" to "Array(JSON::Any)",
+            "as_a?" to "Array(JSON::Any)?",
+            "as_h" to "Hash(String, JSON::Any)",
+            "as_h?" to "Hash(String, JSON::Any)?",
+            "as_s" to "String",
+            "as_s?" to "String?",
+            "as_i" to "Int64",
+            "as_i?" to "Int64?",
+            "as_i64" to "Int64",
+            "as_i64?" to "Int64?",
+            "as_u64" to "UInt64",
+            "as_u64?" to "UInt64?",
+            "as_f" to "Float64",
+            "as_f?" to "Float64?",
+            "as_f64" to "Float64",
+            "as_f64?" to "Float64?",
+            "as_bool" to "Bool",
+            "as_bool?" to "Bool?",
+            "as_nil" to "Nil",
+            "as_nil?" to "Nil?",
         )
 
     /**
@@ -251,7 +268,7 @@ object CrystalCallReturnTypeResolver {
         val indexes = projectReturnTypes(project)
         val key = "$className#$methodName"
         if (indexes.byClass.containsKey(key)) return indexes.byClass[key]
-        val short = className.substringAfterLast("::")
+        val short = className.substringBefore('(').substringAfterLast("::")
         val methods =
             StubIndex
                 .getElements(
@@ -261,11 +278,17 @@ object CrystalCallReturnTypeResolver {
                     CrystalSearchScopes.project(project),
                     CrystalMethodDefinition::class.java,
                 ).filter { it.name == methodName }
-        // Qualified scope first (`HTTP::Params.parse` must take Params under
-        // HTTP, not another `Params.parse` elsewhere), then any same-named
-        // definition of that class.
-        val ordered = if (className.contains("::")) methods.sortedBy { ownerQualifiedOf(it) != className } else methods
-        val resolved = ordered.firstNotNullOfOrNull { firstAnnotatedReturnType(it) }
+        // A qualified class name must not borrow an annotated overload from
+        // another class with the same short name (`Alpha::Parser` vs
+        // `Beta::Parser`); an unannotated method in the qualified class stays
+        // unknown.
+        val scoped =
+            if (className.contains("::")) {
+                methods.filter { ownerQualifiedOf(it) == className }
+            } else {
+                methods
+            }
+        val resolved = scoped.firstNotNullOfOrNull { firstAnnotatedReturnType(it) }
         indexes.byClass[key] = resolved
         return resolved
     }
@@ -352,11 +375,11 @@ internal object CrystalReceiverNames {
         // base sibling on the left before any other check (`:` is not
         // uppercase, so the branch below would miss it entirely).
         if (refText.startsWith("::")) return qualifyWithBase(receiver, refText)
-        // Uppercase single-token reference (`URI` parses as VARIABLE_REFERENCE,
-        // not a CONSTANT token — same meaning for scoping). A generic tail is
-        // kept intact: `Set(NS::Thing)` must not collapse to `Thing)`.
+        // Uppercase reference (`URI` parses as VARIABLE_REFERENCE, not a
+        // CONSTANT token — same meaning for scoping). Keep qualified paths
+        // whole so `Alpha::Parser` does not resolve as `Beta::Parser`.
         if (refText.isNotEmpty() && refText[0].isUpperCase() && refText.none { it.isWhitespace() }) {
-            return shortClassNameOf(refText)
+            return refText
         }
         return null
     }
@@ -377,18 +400,6 @@ internal object CrystalReceiverNames {
         val base = sibling?.text?.trim()?.takeIf { it.isNotEmpty() } ?: return refText.substringAfterLast("::")
         return base + refText
     }
-}
-
-/**
- * Short class name of a rendered type TEXT, keeping any generic tail:
- * `Set(NS::Thing)` → `Set(NS::Thing)`, `NS::Thing` → `Thing`. Only the head
- * before the first `(` is `::`-trimmed, so generic arguments (which may
- * themselves be qualified) survive. Plain `substringAfterLast("::")` on the
- * whole type cut `Set(NS::Thing)` down to `Thing)`.
- */
-internal fun shortClassNameOf(typeText: String): String {
-    val head = typeText.substringBefore('(')
-    return head.substringAfterLast("::") + typeText.substring(head.length)
 }
 
 /**

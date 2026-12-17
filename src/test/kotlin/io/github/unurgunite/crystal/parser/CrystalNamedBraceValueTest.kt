@@ -27,5 +27,16 @@ class CrystalNamedBraceValueTest : ParsingTestCase("", "cr", CrystalParserDefini
     fun testTypedHashNamedValueWithTrailingCall() =
         assertParses("def post(url, headers = nil)\nend\npost(\"x\", headers: HTTP::Headers{\"a\" => \"b\"}.dup)\n")
 
+    fun testTypedHashPositionalArgument() = assertParses("def call(headers)\nend\ncall(HTTP::Headers{\"a\" => \"b\"})\n")
+
+    fun testTypedHashPositionalArgumentInMultilineCall() =
+        assertParses(
+            "def create : Response\n" +
+                "  pid = 42\n" +
+                "  Response.new(%({\"id\":#{pid},\"ok\":true}), Status::ACCEPTED,\n" +
+                "    Headers{\"Content-Type\" => \"application/json\"})\n" +
+                "end\n",
+        )
+
     fun testPlainHashNamedValue() = assertParses("def post(url, body = nil)\nend\npost(\"x\", body: {\"u\" => login})\n")
 }

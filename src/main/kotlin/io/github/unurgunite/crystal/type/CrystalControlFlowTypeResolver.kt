@@ -19,39 +19,19 @@ object CrystalControlFlowTypeResolver {
     private const val MIN_BINARY_OPERATOR_CHILDREN = 3
 
     /** Every operator [resolveOperatorType] understands (see [holdsCompoundShape]). */
-    private val BINARY_OPERATORS =
-        setOf(
-            CrystalTypes.EQ,
-            CrystalTypes.NEQ,
-            CrystalTypes.LT,
-            CrystalTypes.LTE,
-            CrystalTypes.GT,
-            CrystalTypes.GTE,
-            CrystalTypes.SPACESHIP,
-            CrystalTypes.CASE_EQ,
-            CrystalTypes.MATCH_OP,
-            CrystalTypes.AND_AND,
-            CrystalTypes.OR_OR,
-            CrystalTypes.PLUS,
-            CrystalTypes.MINUS,
-            CrystalTypes.STAR,
-            CrystalTypes.SLASH,
-            CrystalTypes.DOUBLE_SLASH,
-            CrystalTypes.PERCENT,
-            CrystalTypes.DOUBLE_STAR,
-            CrystalTypes.DOTDOT,
-            CrystalTypes.DOTDOTDOT,
-            CrystalTypes.AMPERSAND,
-            CrystalTypes.PIPE,
-            CrystalTypes.CARET,
-        )
+    private val BINARY_OPERATORS = OPERATOR_PRECEDENCE.keys
 
     /** Ternary first (QUESTION always means ternary), then operators, then first child. */
     fun resolveCompoundExpression(expr: PsiElement): ResolvedType? {
         resolveCompoundShape(expr)?.let { return it }
+        val astChildren = expr.node.getChildren(null)
         // A ternary is never typed by descending into its condition: unknown
         // branches stay unknown (`flag(p) ? LIMIT : TABLE[0]` is not Bool).
-        if (findTernaryBranches(expr.node.getChildren(null)) != null) return null
+        if (findTernaryBranches(astChildren) != null) return null
+        // An unresolved operator stays unknown too: descending to the first
+        // operand typed `raw(key).try(&.to_f?) || decl.default.call` as the
+        // left call's `String?`.
+        if (astChildren.any { it.elementType in BINARY_OPERATORS }) return null
         return expr.firstChild?.let { resolveType(it) }
     }
 
@@ -149,11 +129,14 @@ object CrystalControlFlowTypeResolver {
         return ResolvedType(typeList)
     }
 
-    private fun resolveOperatorType(astChildren: Array<ASTNode>): ResolvedType? {
+    internal fun resolveOperatorType(astChildren: Array<ASTNode>): ResolvedType? {
         val nonWhitespace = astChildren.filter { it.psi !is PsiWhiteSpace }
         if (nonWhitespace.size < MIN_BINARY_OPERATOR_CHILDREN) return null
 
-        val opType = nonWhitespace[1].elementType
+        val opIndex = findBinaryOperatorIndex(nonWhitespace) ?: return null
+        val opType = nonWhitespace[opIndex].elementType
+        val left = resolveOperandOf(nonWhitespace.subList(0, opIndex))
+        val right = resolveOperandOf(nonWhitespace.subList(opIndex + 1, nonWhitespace.size))
 
         return when (opType) {
             CrystalTypes.EQ, CrystalTypes.NEQ,
@@ -170,7 +153,7 @@ object CrystalControlFlowTypeResolver {
                 // is String, not Bool): union both sides. Over-wide, never
                 // narrow — a union suppresses false mismatches, a wrong
                 // Bool creates them.
-                resolveLogicalType(nonWhitespace[0].psi, nonWhitespace[2].psi)
+                resolveLogicalType(left, right)
             }
 
             CrystalTypes.PLUS, CrystalTypes.MINUS,
@@ -178,13 +161,13 @@ object CrystalControlFlowTypeResolver {
             CrystalTypes.DOUBLE_SLASH, CrystalTypes.PERCENT,
             CrystalTypes.DOUBLE_STAR,
             -> {
-                resolveArithmeticType(nonWhitespace[0].psi, nonWhitespace[2].psi)
+                resolveArithmeticType(left, right)
             }
 
             // `1..2` / `1...2` are Range literals, not arithmetic on the start
             // value: descending to the first operand would type them Int32.
             CrystalTypes.DOTDOT, CrystalTypes.DOTDOTDOT -> {
-                resolveRangeType(nonWhitespace[0].psi, nonWhitespace[2].psi)
+                resolveRangeType(left, right)
             }
 
             else -> {
@@ -195,22 +178,20 @@ object CrystalControlFlowTypeResolver {
 
     /** Arithmetic keeps the operand type only when both sides agree. */
     private fun resolveArithmeticType(
-        left: PsiElement,
-        right: PsiElement,
+        left: ResolvedType?,
+        right: ResolvedType?,
     ): ResolvedType? {
-        val leftType = resolveType(left)
-        val rightType = resolveType(right)
-        if (leftType != null && leftType.typeName == rightType?.typeName) return leftType
+        if (left != null && left.typeName == right?.typeName) return left
         return null
     }
 
     /** `&&`/`||` operand union (file-level companion: detekt budget). */
     private fun resolveLogicalType(
-        left: PsiElement,
-        right: PsiElement,
+        left: ResolvedType?,
+        right: ResolvedType?,
     ): ResolvedType? {
-        val leftType = resolveType(left)?.typeName
-        val rightType = resolveType(right)?.typeName
+        val leftType = left?.typeName
+        val rightType = right?.typeName
         if (leftType == null && rightType == null) return null
         val parts = listOfNotNull(leftType, rightType).distinct()
         return ResolvedType(parts.joinToString(" | "))
@@ -218,15 +199,74 @@ object CrystalControlFlowTypeResolver {
 }
 
 /**
+ * Binary operator precedence from the expression tower. The private grammar
+ * rules flatten operands and operator tokens into one child list, so the
+ * operator is not always at index 1 and operands can be multi-node postfix
+ * chains (`raw(key).try(...) || decl.default.call`).
+ */
+private val OPERATOR_PRECEDENCE =
+    mapOf(
+        CrystalTypes.OR_OR to 1,
+        CrystalTypes.AND_AND to 2,
+        CrystalTypes.EQ to 3,
+        CrystalTypes.NEQ to 3,
+        CrystalTypes.LT to 3,
+        CrystalTypes.LTE to 3,
+        CrystalTypes.GT to 3,
+        CrystalTypes.GTE to 3,
+        CrystalTypes.SPACESHIP to 3,
+        CrystalTypes.CASE_EQ to 3,
+        CrystalTypes.MATCH_OP to 3,
+        CrystalTypes.DOTDOT to 4,
+        CrystalTypes.DOTDOTDOT to 4,
+        CrystalTypes.PIPE to 5,
+        CrystalTypes.CARET to 6,
+        CrystalTypes.AMPERSAND to 7,
+        CrystalTypes.PLUS to 9,
+        CrystalTypes.MINUS to 9,
+        CrystalTypes.STAR to 10,
+        CrystalTypes.SLASH to 10,
+        CrystalTypes.DOUBLE_SLASH to 10,
+        CrystalTypes.PERCENT to 10,
+        CrystalTypes.DOUBLE_STAR to 11,
+    )
+
+/** Lowest-precedence binary operator with operands on both sides; unary tokens are skipped. */
+private fun findBinaryOperatorIndex(nodes: List<ASTNode>): Int? {
+    var bestIndex = -1
+    var bestPrecedence = Int.MAX_VALUE
+    for (i in 1 until nodes.size - 1) {
+        val precedence = OPERATOR_PRECEDENCE[nodes[i].elementType]
+        val unary = nodes[i - 1].elementType in OPERATOR_PRECEDENCE
+        if (precedence != null && !unary && precedence < bestPrecedence) {
+            bestPrecedence = precedence
+            bestIndex = i
+        }
+    }
+    return bestIndex.takeIf { it > 0 }
+}
+
+/** One operand of a flat operator expression: a single node, index access or postfix chain. */
+private fun resolveOperandOf(nodes: List<ASTNode>): ResolvedType? {
+    if (nodes.isEmpty()) return null
+    if (nodes.size == 1) return resolveType(nodes[0].psi)
+    return resolveIndexAccessOf(nodes.toTypedArray())
+        ?: CrystalControlFlowTypeResolver.resolveOperatorType(nodes.toTypedArray())
+        ?: nodes.lastOrNull { it.elementType == CrystalTypes.DOT_CALL_ACCESS }?.psi?.let { resolveType(it) }
+        ?: resolveType(nodes.last().psi)
+        ?: resolveType(nodes.first().psi)
+}
+
+/**
  * `Range(B, E)` for a `1..2` / `1...2` literal; the end type is nilable because
  * `1..` is legal. File-level: the resolver object is at detekt's function budget.
  */
 private fun resolveRangeType(
-    left: PsiElement,
-    right: PsiElement,
+    left: ResolvedType?,
+    right: ResolvedType?,
 ): ResolvedType? {
-    val begin = resolveType(left)?.typeName ?: return null
-    val end = resolveType(right)?.typeName ?: return null
+    val begin = left?.typeName ?: return null
+    val end = right?.typeName ?: return null
     return ResolvedType("Range($begin, $end?)")
 }
 

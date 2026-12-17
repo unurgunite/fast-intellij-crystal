@@ -299,10 +299,7 @@ internal fun receiverClassNameOf(receiver: PsiElement?): String? {
         .firstOrNull()
         ?.trim()
         ?.removeSuffix("?")
-        ?.let {
-            io.github.unurgunite.crystal.type
-                .shortClassNameOf(it)
-        }?.takeIf { it.isNotEmpty() }
+        ?.takeIf { it.isNotEmpty() }
 }
 
 /**

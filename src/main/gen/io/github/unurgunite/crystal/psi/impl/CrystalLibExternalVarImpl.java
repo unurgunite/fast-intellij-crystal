@@ -28,6 +28,12 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
+  @NotNull
+  public List<CrystalArgument> getArgumentList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalArgument.class);
+  }
+
+  @Override
   @Nullable
   public CrystalArrayLiteral getArrayLiteral() {
     return PsiTreeUtil.getChildOfType(this, CrystalArrayLiteral.class);
@@ -37,6 +43,12 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   @Nullable
   public CrystalAsmExpression getAsmExpression() {
     return PsiTreeUtil.getChildOfType(this, CrystalAsmExpression.class);
+  }
+
+  @Override
+  @NotNull
+  public List<CrystalAssignment> getAssignmentList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalAssignment.class);
   }
 
   @Override
@@ -73,6 +85,12 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   @Nullable
   public CrystalCommandExpression getCommandExpression() {
     return PsiTreeUtil.getChildOfType(this, CrystalCommandExpression.class);
+  }
+
+  @Override
+  @NotNull
+  public List<CrystalDotCallAccess> getDotCallAccessList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalDotCallAccess.class);
   }
 
   @Override
@@ -136,9 +154,9 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalMacroInterpolation getMacroInterpolation() {
-    return PsiTreeUtil.getChildOfType(this, CrystalMacroInterpolation.class);
+  @NotNull
+  public List<CrystalMacroInterpolation> getMacroInterpolationList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalMacroInterpolation.class);
   }
 
   @Override

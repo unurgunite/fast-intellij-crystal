@@ -323,6 +323,27 @@ class CrystalTypeCompatibilityTest : TestCase() {
         assertTrue(compat("Array(Tuple(String, Bool))", "Array({String, Bool})"))
     }
 
+    fun testLabelSugarBraceIsNamedTuple() {
+        assertTrue(compat("NamedTuple(url: String, geo: String)", "{url: String, geo: String}"))
+        assertTrue(compat("Array(NamedTuple(url: String))", "Array({url: String})"))
+        assertFalse(compat("NamedTuple(url: String)", "{url: String, geo: String}"))
+        // A plain tuple is not a named tuple.
+        assertFalse(compat("Tuple(String)", "{url: String}"))
+    }
+
+    fun testUnknownGenericBaseIsLenient() {
+        // An include or superclass cannot be seen from text alone.
+        assertTrue(compat("View(Nil)", "ViewBase"))
+        assertTrue(compat("Mapping::Class(T)", "Mapping::ClassInterface"))
+        assertTrue(compat("ArrayCollection(CmsGroup)", "Collection"))
+        // A placeholder parameter accepts any argument.
+        assertTrue(compat("ArrayCollection(CmsGroup)", "T"))
+        assertTrue(compat("Array(Int32)", "T"))
+        // Known containers still report definite mismatches.
+        assertFalse(compat("Hash(String, Int32)", "Array(Int32)"))
+        assertFalse(compat("Array(Int32)", "String"))
+    }
+
     fun testTupleSugarElementMismatchStillReported() {
         assertFalse(compat("Array(Tuple(String, Int32))", "Array({String, Bool})"))
     }

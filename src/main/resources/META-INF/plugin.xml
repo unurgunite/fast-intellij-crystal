@@ -105,6 +105,20 @@
 ]]></description>
 
     <change-notes><![CDATA[
+<h3>1.8.0</h3>
+<ul>
+  <li><b>Tuple and named-tuple sugar is indexed by element</b> — <code>row[0]</code> on a <code>{Int64, String, Int32}?</code> annotation yields the element, including variable-style sugar, label sugar and a trailing <code>?</code></li>
+  <li><b>A label-sugar brace type is a <code>NamedTuple</code></b> — <code>{url: String, geo: String}</code> matches a <code>NamedTuple</code> literal; label-free sugar stays <code>Tuple(...)</code></li>
+  <li><b>A type alias expands only in the file that declares it</b> — a same-named alias elsewhere no longer rejects an argument with an unrelated body</li>
+  <li><b>A generic over an unknown base is compatible</b> — a subclass or including type satisfies the parameter; definite container mismatches are still reported</li>
+  <li><b>A qualified class method keeps its namespace</b> — <code>Alpha::Parser.parse</code> no longer borrows <code>Beta::Parser.parse</code>'s return type when its own method is unannotated</li>
+  <li><b>A binary operator in a flattened call chain is typed by its operands</b> — <code>raw(key).try(&amp;.to_f?) || decl.default.call</code> is not the left call's <code>String?</code>; an operator without a resolvable type stays unknown instead of taking its first operand</li>
+  <li><b>A write through an index or member does not change the variable's type</b> — <code>body[key] = value</code> and <code>obj.field = value</code> no longer join the written type into the base variable</li>
+  <li><b>Any-style cast readers return the cast result</b> — <code>as_a</code>, <code>as_s</code>, <code>as_h</code>, <code>as_i</code>, <code>as_f</code>, <code>as_bool</code>, <code>as_nil</code> and their <code>?</code> forms no longer resolve to the receiver</li>
+  <li><b>A typed brace literal is an argument in positional position</b> — <code>HTTP::Headers{"a" =&gt; "b"}</code> no longer orphans the brace and leaves the enclosing call half-parsed</li>
+  <li><b>A bracket glued to a paren-free dot call is an index</b> — <code>Source.call["alerts"]</code> indexes the call result instead of passing the bracket as an argument</li>
+  <li><b>A modifier-if reassignment keeps both values alive</b> — <code>length = 20 if size == 126</code> is a conditional branch, so the previous value's read window is not cut short</li>
+</ul>
 <h3>1.7.0</h3>
 <ul>
   <li><b>A union alias parameter is compared by its body</b> — a parameter declared with <code>alias Value = Nil | String | Hash(String, Value)</code> accepts the hash and array literals the alias allows</li>
