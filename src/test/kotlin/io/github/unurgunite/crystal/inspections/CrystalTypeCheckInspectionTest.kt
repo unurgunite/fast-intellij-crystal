@@ -328,6 +328,21 @@ class CrystalTypeCheckInspectionTest : BasePlatformTestCase() {
         myFixture.checkHighlighting()
     }
 
+    fun testTypedHashVariableKeepsItsType() {
+        // A variable assigned `HTTP::Headers{...}` has type `HTTP::Headers`,
+        // not the inferred `Hash(String, String)` of its braced literal.
+        myFixture.configureByText(
+            "test.cr",
+            """
+            def send(headers : HTTP::Headers)
+            end
+            headers = HTTP::Headers{"a" => "b"}
+            send(headers)
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     fun testToJsonHashFitsStringParam() {
         // `rc_post(path, hash.to_json)` against `body : String` — the
         // `.to_json` boundary: serialized at the call site, no mismatch.
