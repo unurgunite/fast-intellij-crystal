@@ -2,6 +2,7 @@ package io.github.unurgunite.crystal.type
 
 import com.intellij.psi.PsiElement
 import io.github.unurgunite.crystal.psi.CrystalExpression
+import io.github.unurgunite.crystal.psi.CrystalTypes
 import io.github.unurgunite.crystal.type.CrystalExpressionTypeResolver
 
 /**
@@ -24,6 +25,10 @@ object CrystalLiteralTypeInference {
     fun inferFromCollectionShape(expr: PsiElement): List<String>? {
         val text = expr.text.trim()
 
+        // Typed brace literal (`HTTP::Headers{"a" => "b"}`, `Tuple(..){..}`): the
+        // type path wins over the braced literal's inferred Hash/Tuple shape.
+        typedBraceLiteralType(expr, text)?.let { return listOf(it) }
+
         // Array literal
         if (text.startsWith("[")) return listOf("Array")
 
@@ -33,6 +38,29 @@ object CrystalLiteralTypeInference {
         }
 
         return inferFromBracedShape(text)
+    }
+
+    /** Qualified constant path at the head of a braced literal, e.g. `HTTP::Headers`. */
+    private val QUALIFIED_CONSTANT_PATH = Regex("""^(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*$""")
+
+    /**
+     * `Type{...}` is a custom literal of `Type`, not `Hash`/`Tuple`. Only a
+     * braced literal (hash/tuple) directly after a constant path qualifies;
+     * `Type[...]` is an index call and never reaches this shape.
+     */
+    private fun typedBraceLiteralType(
+        expr: PsiElement,
+        text: String,
+    ): String? {
+        val brace = text.indexOf('{')
+        if (brace <= 0) return null
+        val path = text.substring(0, brace).trim().removePrefix("::")
+        if (!QUALIFIED_CONSTANT_PATH.matches(path)) return null
+        val hasBracedLiteral =
+            expr.node.getChildren(null).any {
+                it.elementType == CrystalTypes.HASH_LITERAL || it.elementType == CrystalTypes.TUPLE_LITERAL
+            }
+        return if (hasBracedLiteral) path else null
     }
 
     /** String, char and symbol literals (quote-prefixed shapes). */
