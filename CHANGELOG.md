@@ -2,6 +2,12 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
+## [1.9.0] — Unreleased
+
+### Fixed
+
+- **Inspections stop flagging valid code** — grammar fixes for dot-call binary operands and constant indexing, typed brace literal types, alias and namespace-aware type/method resolution, and a stub-version bump for stale-index mismatches tighten argument-count, type-check and unused-variable findings on real projects.
+
 ## [1.8.0] — Unreleased
 
 ### Fixed
