@@ -123,6 +123,32 @@ class CrystalAliasUnionParameterTest : BasePlatformTestCase() {
         myFixture.checkHighlighting()
     }
 
+    /** A `||` operand union whose members are aliases fits the expanded parameter. */
+    fun testAliasUnionArgumentWithAliasMemberIsAccepted() {
+        myFixture.configureByText(
+            "test.cr",
+            """
+            alias NameSet = Set(String)
+
+            class Registry
+              @active : NameSet?
+
+              def initialize
+                @active = nil
+              end
+
+              def take(set : NameSet)
+              end
+
+              def run
+                take(@active || NameSet.new)
+              end
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     private fun mismatches(): List<String> =
         myFixture
             .doHighlighting()
