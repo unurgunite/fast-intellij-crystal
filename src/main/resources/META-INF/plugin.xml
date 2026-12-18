@@ -105,6 +105,16 @@
 ]]></description>
 
     <change-notes><![CDATA[
+<h3>1.9.0</h3>
+<ul>
+  <li><b>A binary operator after a dot call is read as an operator</b> — <code>recv.a - other.b</code> no longer swallows the rest of the call as arguments; a glued <code>recv.method -x</code> needs parentheses</li>
+  <li><b>A constant index keeps its <code>?</code></b> — <code>ENV["K"]?</code> and <code>ARGV[0]?</code> parse as indexing instead of a typed array literal with a stranded question mark</li>
+  <li><b>A typed brace literal keeps its declared type</b> — <code>HTTP::Headers{"a" =&gt; "b"}</code> is typed <code>HTTP::Headers</code>, not <code>Hash(String, String)</code></li>
+  <li><b>A union alias argument expands both sides</b> — <code>@active || NameSet.new</code> fits a parameter declared with the alias</li>
+  <li><b>A short type name stays in its lexical scope</b> — a same-named class in a sibling sub-namespace no longer shadows the top-level type</li>
+  <li><b>A class method owner is matched by namespace</b> — a bare constant receiver no longer checks a same-short-named type from another namespace</li>
+  <li><b>Stub version is bumped after the 1.6-1.8 grammar changes</b> — stale stubs rebuild instead of reporting index mismatches</li>
+</ul>
 <h3>1.8.0</h3>
 <ul>
   <li><b>Tuple and named-tuple sugar is indexed by element</b> — <code>row[0]</code> on a <code>{Int64, String, Int32}?</code> annotation yields the element, including variable-style sugar, label sugar and a trailing <code>?</code></li>
