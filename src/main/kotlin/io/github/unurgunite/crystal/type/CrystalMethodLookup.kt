@@ -111,7 +111,7 @@ object CrystalMethodLookup {
                 // Ownerless (top-level) methods only match top-level links:
                 // a top-level `Job#initialize` must not attach to the
                 // `Mosquito::Job` link of another class's chain.
-                val owner = methodOwnerQualified(method)
+                val owner = getEnclosingQualifiedName(method)
                 if (owner == null && qualified != null && qualified.contains("::")) continue
                 if (owner == null || owner == qualified) {
                     out.add(method)
@@ -137,7 +137,7 @@ object CrystalMethodLookup {
      * would pollute the path with `initialize`). Stub-less elements
      * (in-memory test PSI) fall back to the PSI parent chain.
      */
-    private fun methodOwnerQualified(method: CrystalMethodDefinition): String? {
+    fun getEnclosingQualifiedName(method: CrystalMethodDefinition): String? {
         val stub = (method as? com.intellij.psi.StubBasedPsiElement<*>)?.stub
         if (stub != null) {
             val parent = stub.parentStub ?: return null
