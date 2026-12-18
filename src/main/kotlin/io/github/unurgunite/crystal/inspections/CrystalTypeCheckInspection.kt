@@ -182,7 +182,7 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
     ): Boolean {
         val params = method.parameterList?.parameterList ?: return false
         val param = findMatchingParameter(params, argIndex, argInfo.name) ?: return false
-        if (acceptsArgument(param, resolvedType)) return true
+        if (acceptsArgument(param, resolvedType, argInfo.expression)) return true
         param.typeReference?.text?.let { expectedTypes.add(it) }
         return false
     }
@@ -194,20 +194,24 @@ class CrystalTypeCheckInspection : LocalInspectionTool() {
     private fun acceptsArgument(
         param: CrystalParameter,
         resolvedType: CrystalExpressionTypeResolver.ResolvedType,
+        argElement: PsiElement,
     ): Boolean {
         if (isSplatParameter(param)) return true
         // No type annotation → duck typing, always compatible
         val declaredType = param.typeReference?.text ?: return true
-        // An alias member (`Value`, `Type`) is expanded here: the compatibility
-        // rules treat an unknown name as lenient, but a union whose member is an
-        // alias would reject every argument the alias body actually accepts.
+        // An alias member (`Value`, `Type`) is expanded on both sides: the
+        // parameter's own aliases and the argument's (`NameSet? | NameSet`).
+        // The compatibility rules treat an unknown name as lenient, but a
+        // union whose member is an alias would reject every argument the
+        // alias body actually accepts.
         val paramType = CrystalAliasLookup.expandInType(declaredType, param)
+        val argType = CrystalAliasLookup.expandInType(resolvedType.typeName, argElement)
         // The argument may BE the alias (`Reachable` where `Reachable` is
         // declared): comparing its body against the alias name reports the
         // identical name back at the user.
-        if (paramType != declaredType && sameTypeText(resolvedType.typeName, declaredType)) return true
+        if (paramType != declaredType && sameTypeText(argType, declaredType)) return true
         return CrystalTypeCompatibility.isCompatible(
-            resolvedType.typeName,
+            argType,
             paramType,
             resolvedType.isUnsuffixedNumericLiteral,
         )

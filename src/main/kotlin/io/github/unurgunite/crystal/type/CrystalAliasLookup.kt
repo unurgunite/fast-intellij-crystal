@@ -117,9 +117,14 @@ internal object CrystalAliasLookup {
         context: PsiElement,
         depth: Int,
     ): String {
-        if (!isSimpleName(name)) return name
-        val body = scopedTarget(name, context) ?: return name
-        return expandInType(body, context, depth - 1)
+        // A nilable alias member (`NameSet?`) aliases its base type; leave the
+        // `?` in place so the base still expands.
+        val nilable = name.endsWith("?")
+        val base = if (nilable) name.dropLast(1).trim() else name
+        if (!isSimpleName(base)) return name
+        val body = scopedTarget(base, context) ?: return name
+        val expanded = expandInType(body, context, depth - 1)
+        return if (nilable) "$expanded?" else expanded
     }
 
     /** `Foo`, but not `Foo(T)`, `A::Foo`, `Foo?`, `Foo*`, `T` or `_`. */
