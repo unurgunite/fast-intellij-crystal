@@ -100,6 +100,47 @@ class CrystalNestedTypeShadowTest : BasePlatformTestCase() {
         assertEmpty(infos.map { it.description + " at " + it.startOffset }.toString(), infos)
     }
 
+    /**
+     * A nested same-named class in a sibling sub-namespace must not shadow the
+     * top-level generic `Set`: lexical lookup from `Demo::Frontends` never
+     * sees `Demo::Contracts::Declarations::Set`.
+     */
+    fun testNestedSameNameClassDoesNotShadowTopLevelSet() {
+        myFixture.addFileToProject(
+            "stdlib_set.cr",
+            """
+            class Set(T)
+              def initialize
+              end
+            end
+            """.trimIndent(),
+        )
+        myFixture.addFileToProject(
+            "contracts.cr",
+            """
+            module Demo::Contracts::Declarations
+              class Set
+                def initialize(@source : String, @source_version : String, @signatures : Array(String))
+                end
+              end
+            end
+            """.trimIndent(),
+        )
+        myFixture.configureByText(
+            "frontend.cr",
+            """
+            module Demo::Frontends::Syntax
+              class Validator
+                def run
+                  Set(String).new
+                end
+              end
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     /** A named argument that exists on no `Result` must still be reported. */
     fun testUnknownNamedArgumentStillReported() {
         foreignResult()
