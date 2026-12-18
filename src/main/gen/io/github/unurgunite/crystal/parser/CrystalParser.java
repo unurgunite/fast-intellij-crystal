@@ -10322,7 +10322,7 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+  // named_type_brace (hash_literal | tuple_literal) postfix_op*
   //                             | (hash_literal | tuple_literal | array_literal) postfix_op*
   static boolean named_brace_value(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "named_brace_value")) return false;
@@ -10334,7 +10334,7 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+  // named_type_brace (hash_literal | tuple_literal) postfix_op*
   private static boolean named_brace_value_0(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "named_brace_value_0")) return false;
     boolean result_;
@@ -10346,13 +10346,12 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // hash_literal | tuple_literal | array_literal
+  // hash_literal | tuple_literal
   private static boolean named_brace_value_0_1(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "named_brace_value_0_1")) return false;
     boolean result_;
     result_ = hash_literal(builder_, level_ + 1);
     if (!result_) result_ = tuple_literal(builder_, level_ + 1);
-    if (!result_) result_ = array_literal(builder_, level_ + 1);
     return result_;
   }
 
@@ -12289,10 +12288,10 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   //                              | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE)
   //                              // Typed brace literal in positional value position:
   //                              // `Type{"k" => v}` has no named-argument colon in
-  //                              // front of it. `named_type_brace` requires at least
-  //                              // one `::` (or a `{` right after the path) and fails
-  //                              // cleanly otherwise, so plain constants are untouched.
-  //                              | named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+  //                              // front of it. Only `{`-shaped literals belong here:
+  //                              // the compiler reads `Type[...]` as an index call,
+  //                              // so allowing `array_literal` stole `ENV["K"]?`.
+  //                              | named_type_brace (hash_literal | tuple_literal) postfix_op*
   //                              | namespace_access
   //                              | method_call_expression
   //                              | bare_command_expression
@@ -12446,7 +12445,7 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+  // named_type_brace (hash_literal | tuple_literal) postfix_op*
   private static boolean primary_expression_8(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "primary_expression_8")) return false;
     boolean result_;
@@ -12458,13 +12457,12 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // hash_literal | tuple_literal | array_literal
+  // hash_literal | tuple_literal
   private static boolean primary_expression_8_1(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "primary_expression_8_1")) return false;
     boolean result_;
     result_ = hash_literal(builder_, level_ + 1);
     if (!result_) result_ = tuple_literal(builder_, level_ + 1);
-    if (!result_) result_ = array_literal(builder_, level_ + 1);
     return result_;
   }
 

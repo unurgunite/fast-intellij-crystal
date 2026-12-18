@@ -1316,10 +1316,10 @@ private primary_expression ::= grouped_expression
                              | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE)
                              // Typed brace literal in positional value position:
                              // `Type{"k" => v}` has no named-argument colon in
-                             // front of it. `named_type_brace` requires at least
-                             // one `::` (or a `{` right after the path) and fails
-                             // cleanly otherwise, so plain constants are untouched.
-                             | named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+                             // front of it. Only `{`-shaped literals belong here:
+                             // the compiler reads `Type[...]` as an index call,
+                             // so allowing `array_literal` stole `ENV["K"]?`.
+                             | named_type_brace (hash_literal | tuple_literal) postfix_op*
                              | namespace_access
                              | method_call_expression
                              | bare_command_expression
@@ -1669,7 +1669,7 @@ private named_argument ::= (macro_interpolation | IDENTIFIER | keyword_as_record
 // plain values never start here, zero shape change elsewhere (goldens
 // confirm). No pin inside: fails cleanly with no input consumed when the
 // brace tail is absent.
-private named_brace_value ::= named_type_brace (hash_literal | tuple_literal | array_literal) postfix_op*
+private named_brace_value ::= named_type_brace (hash_literal | tuple_literal) postfix_op*
                             | (hash_literal | tuple_literal | array_literal) postfix_op*
 // Leading type path of a brace value: `HTTP::Headers`, `::Socket::Protocol`.
 // A named (non-private) rule would emit a duplicate PSI getter pair; inline.
