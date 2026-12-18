@@ -430,15 +430,24 @@ private fun findTypeForCall(
                 CrystalSearchScopes.project(project),
                 CrystalNamedElement::class.java,
             )
-        namespacePrefixes(callSite)
-            .firstNotNullOfOrNull { prefix ->
-                hits.firstOrNull {
-                    val namespace = CrystalParentResolve.enclosingNamespaceOf(it)
-                    namespace != null && (namespace == prefix || namespace.startsWith("$prefix::"))
-                }
+        // Lexical lookup: types declared directly in one of the caller's
+        // enclosing namespaces, plus types nested inside an ancestor class
+        // (`Result` inside superclass `Rule`). A sibling sub-namespace
+        // (`Demo::Contracts::...` seen from `Demo::Frontends`) is not visible.
+        enclosingTypeNamespaces(callSite, project)
+            .firstNotNullOfOrNull { namespace ->
+                hits.firstOrNull { CrystalParentResolve.enclosingNamespaceOf(it) == namespace }
             }?.let { element ->
                 CrystalTypeHierarchy.kindOf(element)?.let { return CrystalTypeHierarchy.TypeLookupResult(element, it) }
             }
+        // No enclosing declaration: an unqualified name falls back to a
+        // top-level type, never a nested same-named type from another namespace.
+        val topLevel = hits.filter { CrystalParentResolve.enclosingNamespaceOf(it) == null }
+        if (topLevel.isNotEmpty()) {
+            val preferred =
+                topLevel.firstOrNull { it.containingFile?.virtualFile == currentFile?.virtualFile } ?: topLevel.first()
+            CrystalTypeHierarchy.kindOf(preferred)?.let { return CrystalTypeHierarchy.TypeLookupResult(preferred, it) }
+        }
     }
     return CrystalTypeHierarchy.findTypeByName(name, project, currentFile)
 }
@@ -455,6 +464,37 @@ private fun namespacePrefixes(element: PsiElement): List<String> {
             .buildQualifiedName(element) ?: return emptyList()
     val parts = qualified.split("::")
     return (parts.size downTo 1).map { parts.take(it).joinToString("::") }
+}
+
+/**
+ * Namespaces an unqualified type name can resolve through: the caller's enclosing
+ * namespaces, plus the qualified names of its ancestor types (constants nested in
+ * a superclass are visible in subclasses: `Result` from `Rule`).
+ */
+private fun enclosingTypeNamespaces(
+    callSite: PsiElement,
+    project: Project,
+): Set<String> {
+    val namespaces = namespacePrefixes(callSite).toMutableSet()
+    var enclosing: CrystalNamedElement? = null
+    var current: PsiElement? = callSite
+    while (current != null && enclosing == null) {
+        val named = current as? CrystalNamedElement
+        if (named != null && CrystalTypeHierarchy.kindOf(named) != null) enclosing = named
+        current = current.parent
+    }
+    var link =
+        enclosing?.let { element ->
+            CrystalTypeHierarchy.kindOf(element)?.let { CrystalTypeHierarchy.TypeLookupResult(element, it) }
+        }
+    val seen = mutableSetOf<String>()
+    while (link != null) {
+        io.github.unurgunite.crystal.psi.util.CrystalPsiUtils
+            .buildQualifiedName(link.element)
+            ?.let { namespaces.add(it) }
+        link = CrystalParentResolve.step(link, seen, project)
+    }
+    return namespaces
 }
 
 /**
