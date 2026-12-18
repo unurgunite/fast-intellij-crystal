@@ -5,6 +5,7 @@ import io.github.unurgunite.crystal.psi.CrystalMethodDefinition
 import io.github.unurgunite.crystal.type.CrystalCallArguments.DotCallInfo
 import io.github.unurgunite.crystal.type.CrystalExpressionTypeResolver
 import io.github.unurgunite.crystal.type.CrystalMethodLookup
+import io.github.unurgunite.crystal.type.CrystalMethodOwner
 import io.github.unurgunite.crystal.type.CrystalMethodReturnTypeInference
 
 /**
@@ -38,9 +39,10 @@ internal object CrystalDotCallOverloads {
             info.receiverName.isNotEmpty() && info.receiverName[0].isUpperCase() -> {
                 // The receiver may be qualified (`RvmCli::Tools`) while the
                 // method's owner is recorded under its short name (`Tools`).
+                val receiverQualified = qualifiedReceiverName(info.receiverName, argsElement)
                 CrystalOverloadEvaluator
                     .findCandidateMethods(info.methodName, argsElement.project)
-                    .filter { ownedByReceiver(it, info.receiverName) }
+                    .filter { ownedByReceiver(it, info.receiverName, receiverQualified) }
             }
 
             else -> {
@@ -82,8 +84,12 @@ internal object CrystalDotCallOverloads {
     private fun ownedByReceiver(
         method: CrystalMethodDefinition,
         receiverName: String,
-    ): Boolean {
-        val owner = CrystalMethodLookup.getEnclosingClassName(method) ?: return false
-        return owner == receiverName || receiverName.substringAfterLast("::") == owner
-    }
+        receiverQualified: String? = null,
+    ): Boolean = CrystalMethodOwner.ownerMatchesReceiver(method, receiverName, receiverQualified)
+
+    /** Qualified type name of a CONSTANT receiver, resolved at [callSite]. */
+    private fun qualifiedReceiverName(
+        receiverName: String,
+        callSite: PsiElement,
+    ): String? = CrystalMethodOwner.resolveQualifiedReceiver(receiverName, callSite)
 }

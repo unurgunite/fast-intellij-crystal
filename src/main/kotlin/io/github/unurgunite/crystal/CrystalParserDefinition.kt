@@ -32,7 +32,11 @@ class CrystalParserDefinition : ParserDefinition {
                 // bare-call arguments and `record(` lexing, which moves and
                 // drops methods inside a mis-parsed file, so stubs built by
                 // 1.3.x/1.4.0-alpha no longer match the current parse.
-                override fun getStubVersion(): Int = 5
+                // 6: 1.6.0-1.8.0 grammar rewrites changed the parse of ordinary
+                // files without a bump, leaving 5's stubs mismatched with the
+                // current tree (recurring `UpToDateStubIndexMismatch` and
+                // `Stub count doesn't match stubbed node length` in 1.8.0).
+                override fun getStubVersion(): Int = 6
             }
     }
 
