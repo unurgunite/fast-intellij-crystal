@@ -20,6 +20,7 @@ import io.github.unurgunite.crystal.type.CrystalCallArguments.ArgumentInfo
 import io.github.unurgunite.crystal.type.CrystalCallArguments.DotCallInfo
 import io.github.unurgunite.crystal.type.CrystalDotCallScan
 import io.github.unurgunite.crystal.type.CrystalMethodLookup
+import io.github.unurgunite.crystal.type.CrystalMethodOwner
 import io.github.unurgunite.crystal.type.CrystalTypeHierarchy
 
 /**
@@ -159,6 +160,8 @@ class CrystalArgumentCountInspection : LocalInspectionTool() {
         // Filter to methods defined inside a class/module matching the receiver name.
         // This prevents false positives like ::Bytes.new(...) matching unrelated new overloads.
         // Only filter when methods actually have an enclosing type; top-level defs stay.
+        val receiverQualified =
+            if (info.methodName == "new") null else CrystalMethodOwner.resolveQualifiedReceiver(info.receiverName, contextElement)
         methods =
             methods.filter { method ->
                 val enclosing = CrystalMethodLookup.getEnclosingClassName(method)
@@ -169,7 +172,7 @@ class CrystalArgumentCountInspection : LocalInspectionTool() {
                 ) {
                     enclosing == info.receiverName
                 } else {
-                    ownsDotCall(enclosing, info.receiverName, method, contextElement)
+                    ownsDotCall(enclosing, info.receiverName, method, contextElement, receiverQualified)
                 }
             }
 
@@ -532,12 +535,17 @@ private fun ownsDotCall(
     receiverName: String,
     method: CrystalMethodDefinition,
     callSite: PsiElement,
+    receiverQualified: String?,
 ): Boolean {
     // The owner comes from the stub parent chain as a SHORT name while the
     // receiver may be fully qualified (`Gate::Spec::Methods`), so compare the
     // last segment too — otherwise a qualified receiver drops its own matches.
     val shortReceiver = receiverName.substringAfterLast("::")
-    if (enclosing == receiverName || enclosing == shortReceiver) return true
+    if (enclosing == receiverName || enclosing == shortReceiver) {
+        // A namespaced receiver must not match a same-short-named owner from
+        // another namespace (`Demo::Config` vs `Other::Config`).
+        return CrystalMethodOwner.ownerMatchesReceiver(method, receiverName, receiverQualified)
+    }
     // A top-level (`enclosing == null`) def only answers unqualified calls in its own file.
     return enclosing == null &&
         !receiverName.contains("::") &&
