@@ -40,6 +40,9 @@ public interface CrystalLibExternalVar extends PsiElement {
   @NotNull
   List<CrystalDotCallAccess> getDotCallAccessList();
 
+  @Nullable
+  CrystalEscapedMacroStatement getEscapedMacroStatement();
+
   @NotNull
   List<CrystalExpression> getExpressionList();
 
@@ -101,6 +104,9 @@ public interface CrystalLibExternalVar extends PsiElement {
   CrystalReturnExpression getReturnExpression();
 
   @Nullable
+  CrystalSelectStatement getSelectStatement();
+
+  @Nullable
   CrystalSizeofExpression getSizeofExpression();
 
   @Nullable
@@ -131,7 +137,13 @@ public interface CrystalLibExternalVar extends PsiElement {
   CrystalUnlessStatement getUnlessStatement();
 
   @Nullable
+  CrystalUntilStatement getUntilStatement();
+
+  @Nullable
   CrystalVariableReference getVariableReference();
+
+  @Nullable
+  CrystalWhileStatement getWhileStatement();
 
   @Nullable
   CrystalYieldExpression getYieldExpression();

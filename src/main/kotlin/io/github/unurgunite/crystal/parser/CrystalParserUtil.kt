@@ -30,5 +30,15 @@ abstract class CrystalParserUtil : GeneratedParserUtilBase() {
             if (builder.rawLookup(0) != CrystalTypes.MACRO_INTERPOLATION_BEGIN) return false
             return builder.rawLookup(-1) != CrystalTokenTypes.WHITE_SPACE
         }
+
+        /** Succeeds at end of input; used as an allowed ternary terminator. */
+        @JvmStatic
+        fun parseEndOfFile(
+            builder: PsiBuilder,
+            level: Int,
+        ): Boolean {
+            if (!recursion_guard_(builder, level, "parseEndOfFile")) return false
+            return builder.eof()
+        }
     }
 }

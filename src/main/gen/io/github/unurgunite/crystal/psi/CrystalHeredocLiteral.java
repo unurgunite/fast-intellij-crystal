@@ -8,6 +8,12 @@ import com.intellij.psi.PsiElement;
 public interface CrystalHeredocLiteral extends PsiElement {
 
   @NotNull
+  List<CrystalAssignment> getAssignmentList();
+
+  @NotNull
   List<CrystalExpression> getExpressionList();
+
+  @NotNull
+  List<CrystalPostfixModifier> getPostfixModifierList();
 
 }

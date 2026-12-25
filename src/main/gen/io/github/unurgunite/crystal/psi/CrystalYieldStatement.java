@@ -13,6 +13,9 @@ public interface CrystalYieldStatement extends PsiElement {
   @Nullable
   CrystalBareArgumentList getBareArgumentList();
 
+  @Nullable
+  CrystalExpression getExpression();
+
   @NotNull
   List<CrystalMacroControl> getMacroControlList();
 

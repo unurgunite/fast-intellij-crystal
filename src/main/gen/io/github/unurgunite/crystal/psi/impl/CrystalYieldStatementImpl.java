@@ -40,6 +40,12 @@ public class CrystalYieldStatementImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
+  @Nullable
+  public CrystalExpression getExpression() {
+    return PsiTreeUtil.getChildOfType(this, CrystalExpression.class);
+  }
+
+  @Override
   @NotNull
   public List<CrystalMacroControl> getMacroControlList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalMacroControl.class);
