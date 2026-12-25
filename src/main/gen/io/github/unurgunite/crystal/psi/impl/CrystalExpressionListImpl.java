@@ -41,6 +41,12 @@ public class CrystalExpressionListImpl extends ASTWrapperPsiElement implements C
 
   @Override
   @NotNull
+  public List<CrystalHeredocDeferredBody> getHeredocDeferredBodyList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalHeredocDeferredBody.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalMacroControl> getMacroControlList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalMacroControl.class);
   }

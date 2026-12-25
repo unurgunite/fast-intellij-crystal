@@ -1588,7 +1588,7 @@ implicit_object_call ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference
 call_args ::= LPAREN NLS argument_list NLS heredoc_deferred_body* NLS RPAREN
             | LPAREN NLS heredoc_deferred_body* NLS RPAREN
 
-argument_list ::= (macro_arg_splice | argument | macro_control) (NLS COMMA NLS (macro_arg_splice | argument | macro_control))* [NLS COMMA]
+argument_list ::= (macro_arg_splice | argument | macro_control) (NLS COMMA NLS heredoc_deferred_body* NLS (macro_arg_splice | argument | macro_control) | NLS heredoc_deferred_body)* [NLS COMMA]
 
 argument ::= STAR expression
            | SPLAT expression
@@ -2145,7 +2145,7 @@ hash_entry_list ::= &MACRO_CONTROL_BEGIN (!RBRACE (macro_control | hash_entry | 
                   // a consumed repetition — drops the whole list (goldens
                   // regress). With the guard the arm only fires when an entry
                   // really follows (or `{%`, via the second arm).
-                  | hash_entry ((NLS COMMA | NLS &hash_entry) NLS (hash_entry | macro_control) | NLS macro_control)* [NLS COMMA]
+                  | hash_entry ((NLS COMMA NLS heredoc_deferred_body* | NLS &hash_entry) NLS (hash_entry | macro_control) | NLS heredoc_deferred_body | NLS macro_control)* [NLS COMMA]
 
 // PEG LONGER-FIRST: the bracket_type_label alternative MUST precede the
 // expression-led one — both match `[value`, but only the label survives the
@@ -2334,7 +2334,7 @@ private asm_option_list ::= string_expression (NLS COMMA NLS string_expression)*
 // safe here (unlike `!`/`&` before composites). LAST in items (plain
 // elements commit first — zero shape change when macro-free).
 // Flat (no wrapper — the duplicate-getter trap).
-expression_list ::= (assignment | expression | macro_control) ((NLS COMMA NLS !MACRO_CONTROL_BEGIN (assignment | expression)) | ([NLS COMMA] NLS macro_control [NLS (assignment | expression)]))* [NLS COMMA]
+expression_list ::= (assignment | expression | macro_control) ((NLS COMMA NLS heredoc_deferred_body* NLS !MACRO_CONTROL_BEGIN (assignment | expression)) | ([NLS COMMA] NLS macro_control [NLS (assignment | expression)]))* [NLS COMMA]
 
 // ==================== Helper Rules ====================
 

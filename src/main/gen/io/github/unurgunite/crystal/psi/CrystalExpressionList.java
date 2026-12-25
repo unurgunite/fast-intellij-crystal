@@ -14,6 +14,9 @@ public interface CrystalExpressionList extends PsiElement {
   List<CrystalExpression> getExpressionList();
 
   @NotNull
+  List<CrystalHeredocDeferredBody> getHeredocDeferredBodyList();
+
+  @NotNull
   List<CrystalMacroControl> getMacroControlList();
 
 }
