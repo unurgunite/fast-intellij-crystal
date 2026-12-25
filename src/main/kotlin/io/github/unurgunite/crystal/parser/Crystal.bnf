@@ -303,7 +303,7 @@ record_field ::= (IDENTIFIER | keyword_as_record_field) [COLON type_reference] [
 // reserved word — so listed keywords cover the reserved ones; other names
 // arrive as IDENTIFIER).
 private keyword_as_record_field ::= WHEN | TYPE | IN | OUT | AS | OF | SELF | NEXT | CLASS | LIB | FUN | END | DO | IF | THEN | ELSE | MACRO
-                                  | ABSTRACT | ALIAS | ASM | BEGIN | BREAK | CASE | DEF | ELSIF | ENSURE | ENUM | EXTEND | FALSE | FOR | FORALL | INCLUDE | IS_A | MODULE | NIL | NIL_QUESTION | OFFSETOF | POINTEROF | PRIVATE | PROTECTED | REQUIRE | RESCUE | RESPONDS_TO | RETURN | SELECT | SIZEOF | STRUCT | SUPER | TRUE | TYPEOF | UNINITIALIZED | UNION | UNLESS | UNTIL | VERBATIM | WHILE | WITH | YIELD | PREVIOUS_DEF | INSTANCE_SIZEOF
+                                  | ABSTRACT | ALIAS | ASM | BEGIN | BREAK | CASE | DEF | ELSIF | ENSURE | ENUM | EXTEND | FALSE | FOR | FORALL | INCLUDE | IS_A | MODULE | NIL | NIL_QUESTION | OFFSETOF | POINTEROF | PRIVATE | PROTECTED | RECORD | REQUIRE | RESCUE | RESPONDS_TO | RETURN | SELECT | SIZEOF | STRUCT | SUPER | TRUE | TYPEOF | UNINITIALIZED | UNION | UNLESS | UNTIL | VERBATIM | WHILE | WITH | YIELD | PREVIOUS_DEF | INSTANCE_SIZEOF
 
 annotation_definition ::= ANNOTATION type_name (NEWLINE | SEMICOLON)* END {pin=1}
 
@@ -2197,7 +2197,7 @@ class_var_access ::= AT AT macro_interpolation | CLASS_VAR {
 // verified legal) joins variable_reference like UNION/TYPE. Only over-acceptance
 // is bare `puts out` (a real syntax error, unobserved in stdlib, harmless).
 // Assignment targets use `variable` (which also has OUT) via the assignment rules.
-variable_reference ::= GLOBAL_VAR | CONSTANT | IDENTIFIER macro_interpolation | IDENTIFIER | OF | WHEN | UNION | TYPE | OUT | SELF | IS_A | NIL_QUESTION | RESPONDS_TO | fresh_var {
+variable_reference ::= GLOBAL_VAR | CONSTANT | IDENTIFIER macro_interpolation | IDENTIFIER | OF | WHEN | UNION | TYPE | RECORD | OUT | SELF | IS_A | NIL_QUESTION | RESPONDS_TO | VERBATIM | fresh_var {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalVariableReferenceMixin"
 }
 
