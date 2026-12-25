@@ -30,5 +30,23 @@ abstract class CrystalParserUtil : GeneratedParserUtilBase() {
             if (builder.rawLookup(0) != CrystalTypes.MACRO_INTERPOLATION_BEGIN) return false
             return builder.rawLookup(-1) != CrystalTokenTypes.WHITE_SPACE
         }
+
+        /**
+         * Succeeds only when the current `[` is separated from the previous token by
+         * whitespace. Crystal reads `foo.bar[0]` as an index into the call result and
+         * `foo.bar [0]` as a call with an array-literal argument; GrammarKit skips
+         * whitespace, so the raw token stream has to tell them apart.
+         */
+        @JvmStatic
+        fun parseSpacedBracket(
+            builder: PsiBuilder,
+            level: Int,
+        ): Boolean {
+            if (!recursion_guard_(builder, level, "parseSpacedBracket")) return false
+            if (builder.rawLookup(0) != CrystalTypes.LBRACKET) return false
+            if (builder.rawLookup(-1) != CrystalTokenTypes.WHITE_SPACE) return false
+            builder.advanceLexer()
+            return true
+        }
     }
 }
