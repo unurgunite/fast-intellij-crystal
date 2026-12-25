@@ -67,10 +67,7 @@ object CrystalMethodLookup {
         // so candidates are filtered by qualified enclosing per chain link.
         // `callSite` lets a short name resolve inside the caller's namespace.
         val chain = CrystalTypeHierarchy.resolveChain(typeName, project, currentFile, callSite)
-        if (chain.isNotEmpty()) {
-            val scoped = scopedInitializers(chain, project)
-            if (scoped.isNotEmpty()) return scoped
-        }
+        if (chain.isNotEmpty()) return scopedInitializers(chain, project)
         // Unresolved type: legacy direct lookup (may mix same-named classes,
         // but guessing beats silence when the type itself is unknown).
         val scope = CrystalSearchScopes.project(project)

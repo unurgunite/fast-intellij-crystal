@@ -155,6 +155,18 @@ public class CrystalStatementImpl extends ASTWrapperPsiElement implements Crysta
 
   @Override
   @Nullable
+  public CrystalPropertyMacro getPropertyMacro() {
+    return PsiTreeUtil.getChildOfType(this, CrystalPropertyMacro.class);
+  }
+
+  @Override
+  @Nullable
+  public CrystalRequireStatement getRequireStatement() {
+    return PsiTreeUtil.getChildOfType(this, CrystalRequireStatement.class);
+  }
+
+  @Override
+  @Nullable
   public CrystalReturnStatement getReturnStatement() {
     return PsiTreeUtil.getChildOfType(this, CrystalReturnStatement.class);
   }

@@ -40,6 +40,9 @@ public interface CrystalAssignment extends PsiElement {
   @NotNull
   List<CrystalDotCallAccess> getDotCallAccessList();
 
+  @Nullable
+  CrystalDotSpaceStatement getDotSpaceStatement();
+
   @NotNull
   List<CrystalExpression> getExpressionList();
 

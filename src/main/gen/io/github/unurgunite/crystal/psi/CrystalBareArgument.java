@@ -49,6 +49,9 @@ public interface CrystalBareArgument extends PsiElement {
   @NotNull
   List<CrystalExpression> getExpressionList();
 
+  @Nullable
+  CrystalFreshVar getFreshVar();
+
   @NotNull
   List<CrystalGroupedExpression> getGroupedExpressionList();
 
