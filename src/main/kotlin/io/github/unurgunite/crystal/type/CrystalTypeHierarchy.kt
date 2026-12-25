@@ -171,13 +171,10 @@ object CrystalTypeHierarchy {
     ): List<TypeLookupResult> {
         val chain = mutableListOf<TypeLookupResult>()
         val seen = mutableSetOf<String>()
-        var current = findTypeForCall(name, project, currentFile, callSite)
-        while (current != null) {
-            // The link itself always belongs to the chain; step() only decides
-            // whether the walk continues upward (a parentless type ends here
-            // and must still be returned).
-            chain.add(current)
-            current = CrystalParentResolve.step(current, seen, project)
+        val queue = ArrayDeque<TypeLookupResult>()
+        findTypeForCall(name, project, currentFile, callSite)?.let { queue.addLast(it) }
+        while (queue.isNotEmpty()) {
+            appendChainLink(queue.removeFirst(), project, seen, chain, queue)
         }
         return chain
     }
@@ -218,7 +215,7 @@ object CrystalTypeHierarchy {
                 is CrystalStructDefinition -> element.superclassClause
                 else -> null
             } ?: return null
-        val text = superClause.typeReference.text.trim()
+        val text = parentTypeName(superClause.typeReference.text)
         return text.takeIf { it.isNotEmpty() && it[0].isUpperCase() }
     }
 
@@ -230,7 +227,7 @@ object CrystalTypeHierarchy {
                 is CrystalExtendStatement -> child.typeReference
                 else -> null
             } ?: return null
-        val text = typeRef.text.trim()
+        val text = parentTypeName(typeRef.text)
         return text.takeIf { it.isNotEmpty() && it[0].isUpperCase() }
     }
 }
@@ -323,6 +320,26 @@ internal object CrystalParentResolve {
             find(parentName, current.element, project)?.let { queue.addLast(it) }
         }
     }
+
+    /**
+     * Resolved parents of [current] (superclass first, then includes) whose
+     * qualified names are not in [seen]. Constructor lookup needs the whole
+     * chain: an `initialize` living in an included module is inherited.
+     */
+    fun parentsOf(
+        current: CrystalTypeHierarchy.TypeLookupResult,
+        project: Project,
+        seen: MutableSet<String>,
+    ): List<CrystalTypeHierarchy.TypeLookupResult> =
+        CrystalTypeHierarchy
+            .collectParentTypeNames(current.element, current.kind)
+            .mapNotNull { parentName -> find(parentName, current.element, project) }
+            .filter { link ->
+                val qualified =
+                    io.github.unurgunite.crystal.psi.util.CrystalPsiUtils
+                        .buildQualifiedName(link.element) ?: link.element.name
+                qualified != null && qualified !in seen
+            }
 
     /** First superclass/include name of a chain link, if any. */
     private fun parentNameOf(link: CrystalTypeHierarchy.TypeLookupResult): String? {
@@ -495,6 +512,35 @@ private fun enclosingTypeNamespaces(
         link = CrystalParentResolve.step(link, seen, project)
     }
     return namespaces
+}
+
+/**
+ * `include Comp(ValueType)` names the module `Comp`, not `Comp(ValueType)`:
+ * keeping the generic arguments makes the parent unresolvable, so the included
+ * module's `initialize` never reaches constructor lookup.
+ */
+private fun parentTypeName(text: String): String {
+    val args = text.indexOf('(')
+    return (if (args > 0) text.substring(0, args) else text).trim()
+}
+
+/**
+ * Appends [current] to [chain] when its qualified name is new, then queues its
+ * parents. File-level so the chain loop keeps a single jump statement.
+ */
+private fun appendChainLink(
+    current: CrystalTypeHierarchy.TypeLookupResult,
+    project: com.intellij.openapi.project.Project,
+    seen: MutableSet<String>,
+    chain: MutableList<CrystalTypeHierarchy.TypeLookupResult>,
+    queue: ArrayDeque<CrystalTypeHierarchy.TypeLookupResult>,
+) {
+    val qualified =
+        io.github.unurgunite.crystal.psi.util.CrystalPsiUtils
+            .buildQualifiedName(current.element) ?: current.element.name ?: return
+    if (!seen.add(qualified)) return
+    chain.add(current)
+    queue.addAll(CrystalParentResolve.parentsOf(current, project, seen))
 }
 
 /**
