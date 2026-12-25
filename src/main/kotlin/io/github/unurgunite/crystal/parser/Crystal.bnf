@@ -689,8 +689,8 @@ private parameter_item ::= bare_splat_separator | DOTDOTDOT | parameter | macro_
 // the grammar is context-insensitive and must accept all macro-branch texts
 // (same precedent as `fun {{...}}` names, see docs/reports/wave-9-grammar.md). Harmless leniency.
 
-private param_prefix ::= annotation_usage
-                       | macro_control
+private param_prefix ::= annotation_usage NLS
+                       | macro_control NLS
                        | OUT
 
 // Parameter name: a plain identifier or a keyword the real compiler accepts as
@@ -706,6 +706,8 @@ private param_name ::= IDENTIFIER | keyword_as_record_field
 // FIRST alternative with no param_prefix*: the greedy prefix star would eat OUT
 // and leave COLON dangling with no backtrack. Fails fast on `out x : T`
 // (COLON absent → fall through to prefix+name alternatives). No pin: no commit.
+private param_destructure ::= LPAREN NLS (param_destructure | IDENTIFIER) (NLS COMMA NLS (param_destructure | IDENTIFIER))* NLS RPAREN
+
 parameter ::= OUT COLON type_reference [ASSIGN expression]
             // Bodyless self type (`def initialize(source, &@on_call : Crystal::Call, self ->)`
             // — a visitor whose block receives the visitor itself). `self` is a
@@ -738,7 +740,7 @@ parameter ::= OUT COLON type_reference [ASSIGN expression]
             | param_prefix* AMPERSAND class_var_access [COLON type_reference]
             | param_prefix* AMPERSAND COLON type_union (COMMA type_union)* ARROW [type_union]
             | param_prefix* AMPERSAND [COLON type_reference]
-            | param_prefix* LPAREN IDENTIFIER (COMMA IDENTIFIER)* RPAREN
+            | param_prefix* param_destructure
             | param_prefix* type_reference {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalParameterMixin"
 }
@@ -2212,7 +2214,8 @@ private macro_callee_call ::= macro_interpolation !binary_op_lookahead bare_argu
 
 // ==================== Type References ====================
 
-type_reference ::= type_union [ARROW [type_union]]
+type_reference ::= type_union (COMMA NLS type_union)+ ARROW [type_union]
+                 | type_union [ARROW [type_union]]
                  | ARROW [type_union]
 
 private type_union ::= type_single (PIPE NLS type_single)*
