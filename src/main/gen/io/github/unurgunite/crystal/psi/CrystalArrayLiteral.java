@@ -17,6 +17,9 @@ public interface CrystalArrayLiteral extends PsiElement {
   List<CrystalHeredocDeferredBody> getHeredocDeferredBodyList();
 
   @NotNull
+  List<CrystalStringExpression> getStringExpressionList();
+
+  @NotNull
   List<CrystalTypeReference> getTypeReferenceList();
 
 }

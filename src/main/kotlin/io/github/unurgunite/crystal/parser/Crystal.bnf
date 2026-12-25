@@ -1238,6 +1238,7 @@ dot_space_statement ::= variable_reference DOT (IDENTIFIER | CONSTANT | keyword_
 // bare IDENTIFIER); fails fast when no `{{` follows the identifier.
 // External rule: the current `{{` must touch the previous token.
 external gluedInterpolation ::= parseGluedInterpolation
+external gluedColon ::= parseGluedColon
 
 // The interpolation must be GLUED to the name: Crystal splices a macro name only
 // when the tokens touch (`build_{{name}}2`). A spaced `{{...}}` is an ordinary
@@ -1432,19 +1433,12 @@ private index_assign_suffix ::= [QUESTION] assign_op NLS? (assignment | expressi
 // `block` arm never ran. `!LBRACE` on the bare list defers to `block`; the
 // trailing `[block]` is kept so `expect_raises A, "m" do ... end` still
 // attaches its do-block.
-bare_command_expression ::= [DOUBLE_COLON] (IDENTIFIER | SELECT | UNION) !COLON !LPAREN !DOT !LBRACKET !binary_op_lookahead !bare_assign_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
-                          | [DOUBLE_COLON] CONSTANT !COLON !LPAREN !DOT !(DOUBLE_COLON (CONSTANT | macro_interpolation) qualified_path_rest (LPAREN | DOT | QUESTION | COMMA)) !LBRACKET !binary_op_lookahead !bare_assign_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
-                          | (SUPER | PREVIOUS_DEF) !LPAREN !bare_assign_lookahead (!LBRACE bare_argument_list [block] | block) [postfix_modifier]
+bare_command_expression ::= [DOUBLE_COLON] (IDENTIFIER | SELECT | UNION) !COLON !LPAREN !DOT !LBRACKET !binary_op_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
+                          | [DOUBLE_COLON] CONSTANT !COLON !LPAREN !DOT !(DOUBLE_COLON (CONSTANT | macro_interpolation) qualified_path_rest (LPAREN | DOT | QUESTION | COMMA)) !LBRACKET !binary_op_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
+                          | (SUPER | PREVIOUS_DEF) !LPAREN (!LBRACE bare_argument_list [block] | block) [postfix_modifier]
                           | macro_callee_call [block] [postfix_modifier] {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalMethodCallExpressionMixin"
 }
-
-// A bare command (shell-style `cp a b`) never contains a top-level `=` assignment among its
-// arguments; method-call macros like `property name : Type = default` / `getter foo = bar` do.
-// Exclude the bare-command interpretation when such an `=` is present so def-macro calls win.
-// `&.` shorthand calls (`&.to_s`, `&.==(2)`, `&.foo 1, 2`) also take bare-style trailing
-// arguments (`each &.to_www_form builder, name`), so the callee tolerates them.
-private bare_assign_lookahead ::= &( (!ASSIGN !NEWLINE ANY_TOKEN)* ASSIGN )
 
 // Space-first bare call: `foo (1), 2`, `foo [1], [2]`, `new [name], global`.
 // STATEMENT LEVEL ONLY (referenced solely from `statement`): at expression
@@ -1664,7 +1658,7 @@ private assign_argument ::= variable assign_op NLS? expression {pin=2}
 // `HTTP::Headers` as a namespace value and orphans the `{...}` with no
 // backtrack (`... expected, got '{'`). A `{`-led named value commits to the
 // brace value FIRST (fail-fast: a lone CONSTANT without `{` never enters).
-private named_argument ::= (macro_interpolation | IDENTIFIER | keyword_as_record_field) COLON NLS? (macro_arg_splice | macro_control | named_brace_value | named_tuple_type_value | decl_type_value | expression) {pin=2}
+private named_argument ::= (macro_interpolation | IDENTIFIER | keyword_as_record_field | string_expression) (gluedColon | (COLON &(CONSTANT | DOUBLE_COLON | SELF | TYPEOF | LPAREN | LBRACE | macro_interpolation))) NLS? (macro_arg_splice | macro_control | named_brace_value | named_tuple_type_value | decl_type_value | expression) {pin=2}
 
 // Brace-led named value: `Type{...}` (type path + hash/tuple literal —
 // `HTTP::Headers{"Content-Type" => "application/json"}`) or a bare
@@ -1754,7 +1748,7 @@ private decl_complex_scan ::= &((IDENTIFIER | CONSTANT | DOUBLE_COLON | DOT | LB
 // Bare (parenthesis-free) arguments — used for calls like: describe App5 do ... end
 // Arguments may continue on following lines after a comma (`printf "%s",\n  a` —
 // real call sites); each continuation line holds one more argument.
-bare_argument_list ::= bare_argument (COMMA NLS bare_argument)*
+bare_argument_list ::= bare_argument (NLS COMMA NLS bare_argument | NLS macro_control)*
 
 bare_argument ::= named_bare_argument
                 | STAR bare_expression
@@ -1766,6 +1760,12 @@ bare_argument ::= named_bare_argument
                 // prefix form — bare_expression would otherwise consume lone `out`
                 // (OUT is in variable_reference) and orphan `x` with no backtrack.
                  | OUT (IDENTIFIER | instance_var_access)
+                 | and_assign_argument
+                 | assign_argument
+                 // Typed brace literal (`::HTTP::Headers{"k" => v}`): must win
+                 // over the leading-`::` path arm whose LBRACE terminator would
+                 // stop before the brace and orphan the hash/tuple as a statement.
+                 | named_type_brace (hash_literal | tuple_literal) bare_postfix_op*
                  // Leading-`::` positional value (`it ::HTTP::Status do`,
                  // `foo ::A::B, x`): the bare tower has no leading-`::` primary
                  // (see the NOTE below), so it needs its own arm. Guarded by a
@@ -1813,7 +1813,7 @@ bare_argument ::= named_bare_argument
 // Without pin=2, the optional prefix would greedily consume
 // IDENTIFIER even when COLON doesn't follow, causing binary expressions like
 // x * scalar to be misparsed (x consumed, * scalar treated as unary star).
-private named_bare_argument ::= bare_arg_name COLON named_bare_value [ASSIGN bare_expression] {pin=2}
+private named_bare_argument ::= bare_arg_name (gluedColon | (COLON &(CONSTANT | DOUBLE_COLON | SELF | TYPEOF | LPAREN | LBRACE | macro_interpolation))) named_bare_value [ASSIGN (namespace_access bare_postfix_op* | bare_expression)] {pin=2}
 // Grouped-expression values (`code: (stack - size).as(X*).value = tid` —
 // instructions.cr): the `(` must commit before the bare-expression arm eats
 // `stack` and orphans the operator. NOT a separate named_bare_argument
@@ -1825,11 +1825,11 @@ private named_bare_argument ::= bare_arg_name COLON named_bare_value [ASSIGN bar
 // Control expressions as a named value (`skip: if skip.is_a?(Category) ...
 // else ... end` — lint visitors). The bare tower has no `if`, so the arm is
 // explicit; peg order keeps it after the narrower shapes.
- private named_bare_value ::= grouped_named_value | decl_bare_type_value | namespace_access bare_postfix_op* | if_statement | bare_expression
+ private named_bare_value ::= grouped_named_value | named_type_brace (hash_literal | tuple_literal) postfix_op* | decl_bare_type_value | namespace_access bare_postfix_op* | if_statement | bare_expression
 private grouped_named_value ::= grouped_expression bare_postfix_op*
 
 // Bare-call label: plain identifier or any non-reserved keyword usable as a label.
-private bare_arg_name ::= IDENTIFIER | keyword_as_record_field
+private bare_arg_name ::= IDENTIFIER | keyword_as_record_field | string_expression
 
 // Named-arg value: leading-`::` namespaces (`level: ::Socket::Protocol::TCP`)
 // are not valid `bare_expression` (the bare tower has no leading-`::` primary
@@ -1924,14 +1924,15 @@ private bare_postfix_op ::= NLS DOT (AS | AS_QUESTION | IS_A) LPAREN type_refere
 // (`should be_within 0.00001, of: 42` — literal first arg; the old
 // IDENTIFIER-only guard made the outer call eat `be_within` as a variable and
 // orphan the comma).
-private bare_primary_expression ::= &(IDENTIFIER expression_start_lookahead (COMMA | COLON)) bare_command_expression
+private bare_primary_expression ::= &(IDENTIFIER bare_expression (COMMA | COLON)) bare_command_expression
                                   | grouped_expression
                                   | type_receiver_expression
                                   | macro_array_tail
                                   | array_literal
                                   | hash_literal
                                   | tuple_literal
-                                   | proc_literal
+                                  | named_type_brace (hash_literal | tuple_literal) postfix_op*
+                                  | proc_literal
                                   | bare_method_call_expression
                                   | implicit_object_call
                                   | regex_expression
