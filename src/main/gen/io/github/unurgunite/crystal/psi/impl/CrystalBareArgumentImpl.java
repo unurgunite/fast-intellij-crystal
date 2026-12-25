@@ -118,6 +118,12 @@ public class CrystalBareArgumentImpl extends ASTWrapperPsiElement implements Cry
   }
 
   @Override
+  @Nullable
+  public CrystalFreshVar getFreshVar() {
+    return PsiTreeUtil.getChildOfType(this, CrystalFreshVar.class);
+  }
+
+  @Override
   @NotNull
   public List<CrystalGroupedExpression> getGroupedExpressionList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalGroupedExpression.class);

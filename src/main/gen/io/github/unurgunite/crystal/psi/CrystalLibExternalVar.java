@@ -13,35 +13,35 @@ public interface CrystalLibExternalVar extends PsiElement {
   @Nullable
   CrystalArrayLiteral getArrayLiteral();
 
-  @Nullable
-  CrystalAsmExpression getAsmExpression();
+  @NotNull
+  List<CrystalAsmExpression> getAsmExpressionList();
 
   @NotNull
   List<CrystalAssignment> getAssignmentList();
 
-  @Nullable
-  CrystalBareCommandExpression getBareCommandExpression();
+  @NotNull
+  List<CrystalBareCommandExpression> getBareCommandExpressionList();
 
-  @Nullable
-  CrystalBeginStatement getBeginStatement();
+  @NotNull
+  List<CrystalBeginStatement> getBeginStatementList();
 
-  @Nullable
-  CrystalBreakExpression getBreakExpression();
+  @NotNull
+  List<CrystalBreakExpression> getBreakExpressionList();
 
-  @Nullable
-  CrystalCaseStatement getCaseStatement();
+  @NotNull
+  List<CrystalCaseStatement> getCaseStatementList();
 
-  @Nullable
-  CrystalClassVarAccess getClassVarAccess();
+  @NotNull
+  List<CrystalClassVarAccess> getClassVarAccessList();
 
-  @Nullable
-  CrystalCommandExpression getCommandExpression();
+  @NotNull
+  List<CrystalCommandExpression> getCommandExpressionList();
 
   @NotNull
   List<CrystalDotCallAccess> getDotCallAccessList();
 
-  @Nullable
-  CrystalEscapedMacroStatement getEscapedMacroStatement();
+  @NotNull
+  List<CrystalEscapedMacroStatement> getEscapedMacroStatementList();
 
   @NotNull
   List<CrystalExpression> getExpressionList();
@@ -52,20 +52,20 @@ public interface CrystalLibExternalVar extends PsiElement {
   @Nullable
   CrystalHashLiteral getHashLiteral();
 
-  @Nullable
-  CrystalHeredocLiteral getHeredocLiteral();
+  @NotNull
+  List<CrystalHeredocLiteral> getHeredocLiteralList();
 
-  @Nullable
-  CrystalIfStatement getIfStatement();
+  @NotNull
+  List<CrystalIfStatement> getIfStatementList();
 
-  @Nullable
-  CrystalImplicitObjectCall getImplicitObjectCall();
+  @NotNull
+  List<CrystalImplicitObjectCall> getImplicitObjectCallList();
 
-  @Nullable
-  CrystalInstanceSizeofExpression getInstanceSizeofExpression();
+  @NotNull
+  List<CrystalInstanceSizeofExpression> getInstanceSizeofExpressionList();
 
-  @Nullable
-  CrystalInstanceVarAccess getInstanceVarAccess();
+  @NotNull
+  List<CrystalInstanceVarAccess> getInstanceVarAccessList();
 
   @Nullable
   CrystalMacroArrayTail getMacroArrayTail();
@@ -76,44 +76,44 @@ public interface CrystalLibExternalVar extends PsiElement {
   @NotNull
   List<CrystalMacroInterpolation> getMacroInterpolationList();
 
-  @Nullable
-  CrystalMethodCallExpression getMethodCallExpression();
+  @NotNull
+  List<CrystalMethodCallExpression> getMethodCallExpressionList();
 
   @NotNull
   List<CrystalNamespaceAccess> getNamespaceAccessList();
 
-  @Nullable
-  CrystalNextExpression getNextExpression();
+  @NotNull
+  List<CrystalNextExpression> getNextExpressionList();
 
-  @Nullable
-  CrystalOffsetofExpression getOffsetofExpression();
+  @NotNull
+  List<CrystalOffsetofExpression> getOffsetofExpressionList();
 
-  @Nullable
-  CrystalPercentLiteral getPercentLiteral();
+  @NotNull
+  List<CrystalPercentLiteral> getPercentLiteralList();
 
-  @Nullable
-  CrystalPointerofExpression getPointerofExpression();
+  @NotNull
+  List<CrystalPointerofExpression> getPointerofExpressionList();
 
   @Nullable
   CrystalProcLiteral getProcLiteral();
 
-  @Nullable
-  CrystalRegexExpression getRegexExpression();
+  @NotNull
+  List<CrystalRegexExpression> getRegexExpressionList();
 
-  @Nullable
-  CrystalReturnExpression getReturnExpression();
+  @NotNull
+  List<CrystalReturnExpression> getReturnExpressionList();
 
-  @Nullable
-  CrystalSelectStatement getSelectStatement();
+  @NotNull
+  List<CrystalSelectStatement> getSelectStatementList();
 
-  @Nullable
-  CrystalSizeofExpression getSizeofExpression();
+  @NotNull
+  List<CrystalSizeofExpression> getSizeofExpressionList();
 
-  @Nullable
-  CrystalStringExpression getStringExpression();
+  @NotNull
+  List<CrystalStringExpression> getStringExpressionList();
 
-  @Nullable
-  CrystalSymbolStringExpression getSymbolStringExpression();
+  @NotNull
+  List<CrystalSymbolStringExpression> getSymbolStringExpressionList();
 
   @Nullable
   CrystalTupleLiteral getTupleLiteral();
@@ -127,25 +127,25 @@ public interface CrystalLibExternalVar extends PsiElement {
   @NotNull
   List<CrystalTypeReference> getTypeReferenceList();
 
-  @Nullable
-  CrystalTypeofExpression getTypeofExpression();
+  @NotNull
+  List<CrystalTypeofExpression> getTypeofExpressionList();
 
-  @Nullable
-  CrystalUninitializedExpression getUninitializedExpression();
+  @NotNull
+  List<CrystalUninitializedExpression> getUninitializedExpressionList();
 
-  @Nullable
-  CrystalUnlessStatement getUnlessStatement();
+  @NotNull
+  List<CrystalUnlessStatement> getUnlessStatementList();
 
-  @Nullable
-  CrystalUntilStatement getUntilStatement();
+  @NotNull
+  List<CrystalUntilStatement> getUntilStatementList();
 
-  @Nullable
-  CrystalVariableReference getVariableReference();
+  @NotNull
+  List<CrystalVariableReference> getVariableReferenceList();
 
-  @Nullable
-  CrystalWhileStatement getWhileStatement();
+  @NotNull
+  List<CrystalWhileStatement> getWhileStatementList();
 
-  @Nullable
-  CrystalYieldExpression getYieldExpression();
+  @NotNull
+  List<CrystalYieldExpression> getYieldExpressionList();
 
 }

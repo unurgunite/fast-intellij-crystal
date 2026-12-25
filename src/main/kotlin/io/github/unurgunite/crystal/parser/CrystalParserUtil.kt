@@ -31,6 +31,25 @@ abstract class CrystalParserUtil : GeneratedParserUtilBase() {
             return builder.rawLookup(-1) != CrystalTokenTypes.WHITE_SPACE
         }
 
+        /**
+         * Succeeds only when the current `:` token touches the previous token with no
+         * whitespace. Crystal named arguments require `name: value` (no gap before the
+         * colon); `foo bar : 1` is not a named argument. This also keeps ternary branches
+         * like `a ? b c : d` from reading `c :` as a named argument and swallowing the
+         * ternary colon.
+         */
+        @JvmStatic
+        fun parseGluedColon(
+            builder: PsiBuilder,
+            level: Int,
+        ): Boolean {
+            if (!recursion_guard_(builder, level, "parseGluedColon")) return false
+            if (builder.rawLookup(0) != CrystalTypes.COLON) return false
+            if (builder.rawLookup(-1) == CrystalTokenTypes.WHITE_SPACE) return false
+            builder.advanceLexer()
+            return true
+        }
+
         /** Succeeds at end of input; used as an allowed ternary terminator. */
         @JvmStatic
         fun parseEndOfFile(

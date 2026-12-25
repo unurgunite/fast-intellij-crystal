@@ -40,9 +40,9 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalAsmExpression getAsmExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalAsmExpression.class);
+  @NotNull
+  public List<CrystalAsmExpression> getAsmExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalAsmExpression.class);
   }
 
   @Override
@@ -52,39 +52,39 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalBareCommandExpression getBareCommandExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalBareCommandExpression.class);
+  @NotNull
+  public List<CrystalBareCommandExpression> getBareCommandExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalBareCommandExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalBeginStatement getBeginStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalBeginStatement.class);
+  @NotNull
+  public List<CrystalBeginStatement> getBeginStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalBeginStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalBreakExpression getBreakExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalBreakExpression.class);
+  @NotNull
+  public List<CrystalBreakExpression> getBreakExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalBreakExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalCaseStatement getCaseStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalCaseStatement.class);
+  @NotNull
+  public List<CrystalCaseStatement> getCaseStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalCaseStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalClassVarAccess getClassVarAccess() {
-    return PsiTreeUtil.getChildOfType(this, CrystalClassVarAccess.class);
+  @NotNull
+  public List<CrystalClassVarAccess> getClassVarAccessList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalClassVarAccess.class);
   }
 
   @Override
-  @Nullable
-  public CrystalCommandExpression getCommandExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalCommandExpression.class);
+  @NotNull
+  public List<CrystalCommandExpression> getCommandExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalCommandExpression.class);
   }
 
   @Override
@@ -94,9 +94,9 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalEscapedMacroStatement getEscapedMacroStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalEscapedMacroStatement.class);
+  @NotNull
+  public List<CrystalEscapedMacroStatement> getEscapedMacroStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalEscapedMacroStatement.class);
   }
 
   @Override
@@ -118,33 +118,33 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalHeredocLiteral getHeredocLiteral() {
-    return PsiTreeUtil.getChildOfType(this, CrystalHeredocLiteral.class);
+  @NotNull
+  public List<CrystalHeredocLiteral> getHeredocLiteralList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalHeredocLiteral.class);
   }
 
   @Override
-  @Nullable
-  public CrystalIfStatement getIfStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalIfStatement.class);
+  @NotNull
+  public List<CrystalIfStatement> getIfStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalIfStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalImplicitObjectCall getImplicitObjectCall() {
-    return PsiTreeUtil.getChildOfType(this, CrystalImplicitObjectCall.class);
+  @NotNull
+  public List<CrystalImplicitObjectCall> getImplicitObjectCallList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalImplicitObjectCall.class);
   }
 
   @Override
-  @Nullable
-  public CrystalInstanceSizeofExpression getInstanceSizeofExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalInstanceSizeofExpression.class);
+  @NotNull
+  public List<CrystalInstanceSizeofExpression> getInstanceSizeofExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalInstanceSizeofExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalInstanceVarAccess getInstanceVarAccess() {
-    return PsiTreeUtil.getChildOfType(this, CrystalInstanceVarAccess.class);
+  @NotNull
+  public List<CrystalInstanceVarAccess> getInstanceVarAccessList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalInstanceVarAccess.class);
   }
 
   @Override
@@ -166,9 +166,9 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalMethodCallExpression getMethodCallExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalMethodCallExpression.class);
+  @NotNull
+  public List<CrystalMethodCallExpression> getMethodCallExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalMethodCallExpression.class);
   }
 
   @Override
@@ -178,27 +178,27 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalNextExpression getNextExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalNextExpression.class);
+  @NotNull
+  public List<CrystalNextExpression> getNextExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalNextExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalOffsetofExpression getOffsetofExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalOffsetofExpression.class);
+  @NotNull
+  public List<CrystalOffsetofExpression> getOffsetofExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalOffsetofExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalPercentLiteral getPercentLiteral() {
-    return PsiTreeUtil.getChildOfType(this, CrystalPercentLiteral.class);
+  @NotNull
+  public List<CrystalPercentLiteral> getPercentLiteralList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalPercentLiteral.class);
   }
 
   @Override
-  @Nullable
-  public CrystalPointerofExpression getPointerofExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalPointerofExpression.class);
+  @NotNull
+  public List<CrystalPointerofExpression> getPointerofExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalPointerofExpression.class);
   }
 
   @Override
@@ -208,39 +208,39 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalRegexExpression getRegexExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalRegexExpression.class);
+  @NotNull
+  public List<CrystalRegexExpression> getRegexExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalRegexExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalReturnExpression getReturnExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalReturnExpression.class);
+  @NotNull
+  public List<CrystalReturnExpression> getReturnExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalReturnExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalSelectStatement getSelectStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalSelectStatement.class);
+  @NotNull
+  public List<CrystalSelectStatement> getSelectStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalSelectStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalSizeofExpression getSizeofExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalSizeofExpression.class);
+  @NotNull
+  public List<CrystalSizeofExpression> getSizeofExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalSizeofExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalStringExpression getStringExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalStringExpression.class);
+  @NotNull
+  public List<CrystalStringExpression> getStringExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalStringExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalSymbolStringExpression getSymbolStringExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalSymbolStringExpression.class);
+  @NotNull
+  public List<CrystalSymbolStringExpression> getSymbolStringExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalSymbolStringExpression.class);
   }
 
   @Override
@@ -268,45 +268,45 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalTypeofExpression getTypeofExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalTypeofExpression.class);
+  @NotNull
+  public List<CrystalTypeofExpression> getTypeofExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalTypeofExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalUninitializedExpression getUninitializedExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalUninitializedExpression.class);
+  @NotNull
+  public List<CrystalUninitializedExpression> getUninitializedExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalUninitializedExpression.class);
   }
 
   @Override
-  @Nullable
-  public CrystalUnlessStatement getUnlessStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalUnlessStatement.class);
+  @NotNull
+  public List<CrystalUnlessStatement> getUnlessStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalUnlessStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalUntilStatement getUntilStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalUntilStatement.class);
+  @NotNull
+  public List<CrystalUntilStatement> getUntilStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalUntilStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalVariableReference getVariableReference() {
-    return PsiTreeUtil.getChildOfType(this, CrystalVariableReference.class);
+  @NotNull
+  public List<CrystalVariableReference> getVariableReferenceList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalVariableReference.class);
   }
 
   @Override
-  @Nullable
-  public CrystalWhileStatement getWhileStatement() {
-    return PsiTreeUtil.getChildOfType(this, CrystalWhileStatement.class);
+  @NotNull
+  public List<CrystalWhileStatement> getWhileStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalWhileStatement.class);
   }
 
   @Override
-  @Nullable
-  public CrystalYieldExpression getYieldExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalYieldExpression.class);
+  @NotNull
+  public List<CrystalYieldExpression> getYieldExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalYieldExpression.class);
   }
 
 }
