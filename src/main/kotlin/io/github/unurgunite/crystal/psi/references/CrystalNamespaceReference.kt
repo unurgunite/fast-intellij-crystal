@@ -95,6 +95,10 @@ class CrystalNamespaceReference(
             requireTopLevel = fullName == simpleName,
         )?.let { return it }
 
+        // 3b. Enum member after an enum name (`Purity::Pure`): enum constants
+        //     live in the enum body, not in CrystalClassIndex.
+        resolveQualifiedEnumConstant(project, fullName)?.let { return it }
+
         // 4. Stdlib fallback. Constants (e.g. `Crystal::VERSION`) and macros are not in
         //    the StubIndex (their roots live under an internal SyntheticLibrary scope), so
         //    fall back to the cached stdlib scan. Prefer the full qualified name, then the
@@ -155,7 +159,28 @@ class CrystalNamespaceReference(
             current = current.prevSibling
         }
 
+        // A qualified constant at expression position (`Purity::Pure`) can be
+        // parsed as a bare command whose callee is the first CONSTANT and whose
+        // `::member` sits in a bare argument. Recover the callee prefix so the
+        // qualified enum member still resolves.
+        if (parts.size == 1) {
+            bareCalleePrefix()?.let { parts.add(0, it) }
+        }
         return parts.joinToString("::")
+    }
+
+    /** CONSTANT callee of an enclosing bare command, when [element] is its `::member` argument. */
+    private fun bareCalleePrefix(): String? {
+        val argument = element.parent ?: return null
+        val argumentList = argument.parent ?: return null
+        if (argument.node.elementType != CrystalTypes.BARE_ARGUMENT ||
+            argumentList.node.elementType != CrystalTypes.BARE_ARGUMENT_LIST
+        ) {
+            return null
+        }
+        val command = argumentList.parent ?: return null
+        if (command.node.elementType != CrystalTypes.BARE_COMMAND_EXPRESSION) return null
+        return command.node.findChildByType(CrystalTypes.CONSTANT)?.text
     }
 
     /**
