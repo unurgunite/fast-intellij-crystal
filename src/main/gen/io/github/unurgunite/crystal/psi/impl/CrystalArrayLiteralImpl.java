@@ -47,6 +47,12 @@ public class CrystalArrayLiteralImpl extends ASTWrapperPsiElement implements Cry
 
   @Override
   @NotNull
+  public List<CrystalStringExpression> getStringExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalStringExpression.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalTypeReference> getTypeReferenceList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalTypeReference.class);
   }
