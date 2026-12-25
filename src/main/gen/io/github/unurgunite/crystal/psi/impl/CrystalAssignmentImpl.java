@@ -93,6 +93,12 @@ public class CrystalAssignmentImpl extends CrystalAssignmentMixin implements Cry
   }
 
   @Override
+  @Nullable
+  public CrystalDotSpaceStatement getDotSpaceStatement() {
+    return PsiTreeUtil.getChildOfType(this, CrystalDotSpaceStatement.class);
+  }
+
+  @Override
   @NotNull
   public List<CrystalExpression> getExpressionList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalExpression.class);

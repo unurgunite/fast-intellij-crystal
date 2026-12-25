@@ -44,4 +44,10 @@ public class CrystalConstantAssignmentImpl extends CrystalStubbedConstantAssignm
     return PsiTreeUtil.getChildOfType(this, CrystalPostfixModifier.class);
   }
 
+  @Override
+  @Nullable
+  public CrystalTypeReference getTypeReference() {
+    return PsiTreeUtil.getChildOfType(this, CrystalTypeReference.class);
+  }
+
 }

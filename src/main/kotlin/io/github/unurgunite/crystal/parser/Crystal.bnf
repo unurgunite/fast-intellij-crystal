@@ -798,10 +798,12 @@ statement ::= !WHEN (if_statement
             | next_statement
             | yield_statement
             | with_yield_statement
+            | require_statement
             | include_statement
             | extend_statement
             | multi_assignment
             | property_declaration
+            | &(property_macro_name (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL | LPAREN | macro_interpolation)) property_macro
             | assignment
             | constant_assignment
             | macro_control
@@ -832,7 +834,7 @@ until_statement ::= UNTIL condition then_clause statement_list END {pin=1}
 
 condition ::= condition_assignment | expression
 
-private condition_assignment ::= variable ASSIGN NLS expression
+private condition_assignment ::= variable ASSIGN NLS (dot_space_statement | expression)
 
 for_statement ::= FOR IDENTIFIER (COMMA IDENTIFIER)* IN expression then_clause for_body END {pin=1}
 
@@ -965,8 +967,8 @@ with_yield_statement ::= WITH expression YIELD {pin=1}
 // NOTE: folded into `assignment` (not a separate statement alternative) so the
 // generated CrystalAssignment PSI keeps its shape (inspections read
 // CrystalStatement.assignment).
-assignment ::= assignable_head DOT (IDENTIFIER | CONSTANT | keyword_as_method | INSTANCE_VAR | CLASS_VAR) (dot_call_access | namespace_access)* assign_op NLS? (assignment | expression) [postfix_modifier]
-             | assignable_call assign_op NLS? (assignment | expression) [postfix_modifier]
+assignment ::= assignable_head DOT (IDENTIFIER | CONSTANT | keyword_as_method | INSTANCE_VAR | CLASS_VAR) (dot_call_access | namespace_access)* assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier]
+             | assignable_call assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier]
              // Grouped-postfix receiver (`(stack - size).as(Int32*).value = type_id`
              // — instructions.cr `code:` hash entry): grouped_expression IS in
              // postfix_expression's primary tower, but the plain assignable
@@ -977,12 +979,13 @@ assignment ::= assignable_head DOT (IDENTIFIER | CONSTANT | keyword_as_method | 
              // the shared chained form (DOT name + more DOTs + assign_op) so
              // `(a).b.c = v` chains work too. NOTE: optional trailing [block]
              // is NOT here — `foo.bar do end = x` is nonsense.
-             | grouped_expression (dot_call_access | namespace_access)+ assign_op NLS? (assignment | expression) [postfix_modifier]
-             | variable assign_op NLS? (assignment | expression) [postfix_modifier] {pin=2
+             | grouped_expression (dot_call_access | namespace_access)+ assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier]
+             | variable assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier] {pin=2
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalAssignmentMixin"
 }
 
-private assignable_call ::= (SELF | instance_var_access | class_var_access | GLOBAL_VAR | CONSTANT | IDENTIFIER | OUT) (dot_call_access | namespace_access | LBRACKET NLS [range_argument_list] RBRACKET [QUESTION])+
+private assignable_call ::= CONSTANT (dot_call_access | namespace_access | LBRACKET NLS [range_argument_list] RBRACKET [QUESTION])+
+                          | (SELF | instance_var_access | class_var_access | GLOBAL_VAR | IDENTIFIER | OUT) (dot_call_access | LBRACKET NLS [range_argument_list] RBRACKET [QUESTION])+
 
 // Receiver + at most ONE suffix group, and that group must NOT be a DOT-call
 // with its own args tail (see `assignment` chained form above): `.x_ptr` in
@@ -1011,8 +1014,8 @@ multi_assign_target ::= macro_interpolation
 
 private multi_assign_values ::= expression (COMMA expression)*
 
-constant_assignment ::= CONSTANT ASSIGN NLS expression [postfix_modifier] {
-  pin=2
+constant_assignment ::= CONSTANT [COLON type_reference] ASSIGN NLS expression [postfix_modifier] {
+  pin=3
   stubClass="io.github.unurgunite.crystal.stubs.CrystalConstantAssignmentStub"
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalStubbedConstantAssignmentImpl"
   implements="io.github.unurgunite.crystal.psi.CrystalNamedElement"
@@ -1232,7 +1235,9 @@ dot_call_access ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference NLS 
 // arity tooling ignores the new node type — one call site in stdlib).
 // The args reuse bare_space_args (REAL bare_argument_list node, same
 // duplicate-getter discipline as bare_command_space_first).
-dot_space_statement ::= variable_reference DOT (IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation) bare_space_args [block]
+private dot_space_receiver ::= (variable_reference | instance_var_access | class_var_access | namespace_access) (DOT (IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | INSTANCE_VAR | CLASS_VAR) | namespace_access)+
+
+dot_space_statement ::= dot_space_receiver bare_space_args [block]
 // Macro-suffixed method segment (`LibLLVM.build_{{name}}2(...)` — llvm/builder.cr):
 // IDENTIFIER + interpolation + optional trailing segment. PEG first (longer than
 // bare IDENTIFIER); fails fast when no `{{` follows the identifier.
@@ -1326,8 +1331,8 @@ private primary_expression ::= grouped_expression
                              // the compiler reads `Type[...]` as an index call,
                              // so allowing `array_literal` stole `ENV["K"]?`.
                              | named_type_brace (hash_literal | tuple_literal) postfix_op*
-                             | namespace_access
                              | method_call_expression
+                             | namespace_access
                              | bare_command_expression
                              | implicit_object_call
                              | literal
@@ -1482,7 +1487,7 @@ bare_command_space_first ::= [DOUBLE_COLON] (IDENTIFIER | CONSTANT | SELECT | UN
 // `foo (x)[a, b]` (index, no tail comma) still fails the lookahead because
 // the postfix alternative atomically consumes `[a, b]` and the COMMA then
 // mismatches (PEG backtracks the star to empty, COMMA mismatches `[`).
-private bare_space_args ::= &((grouped_expression | array_literal) bare_postfix_op* COMMA) bare_argument_list
+private bare_space_args ::= &((grouped_expression | array_literal) bare_postfix_op* (COMMA | DO | LBRACE)) bare_argument_list
 
 // Space-paren DOT-call (`builder.icmp (a ? b : c), p1, p2` — primitives.cr):
 // a DOT-call whose paren args are SPACE-separated from the callee and hold
@@ -1500,7 +1505,7 @@ private bare_space_args ::= &((grouped_expression | array_literal) bare_postfix_
 // pairs on DOT_CALL_ACCESS that break javac — verified 2026-09-15 twice.)
 
 method_call_expression ::= type_path call_args [block]
-                         | [DOUBLE_COLON] (IDENTIFIER | CONSTANT | SELECT | RESPONDS_TO | IS_A | NIL_QUESTION) call_args [block]
+                         | [DOUBLE_COLON] (IDENTIFIER | CONSTANT | SELECT | UNION | RESPONDS_TO | IS_A | NIL_QUESTION) call_args [block]
                          | (IDENTIFIER | CONSTANT) block
                          | (SUPER | PREVIOUS_DEF) call_args [block]
                          | (SUPER | PREVIOUS_DEF) bare_argument_list
@@ -1974,7 +1979,7 @@ private yield_paren_expression ::= YIELD LPAREN NLS argument_list NLS RPAREN
 private yield_bare_multiarg ::= YIELD &(bare_expression COMMA) bare_expression (COMMA NLS bare_expression)+
                                   | yield_expression
 
-bare_method_call_expression ::= [DOUBLE_COLON] (IDENTIFIER | CONSTANT | RESPONDS_TO | IS_A | NIL_QUESTION) call_args {
+bare_method_call_expression ::= [DOUBLE_COLON] (IDENTIFIER | CONSTANT | UNION | RESPONDS_TO | IS_A | NIL_QUESTION) call_args {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalBareMethodCallExpressionMixin"
 }
 

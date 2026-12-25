@@ -10,7 +10,10 @@ public interface CrystalCondition extends PsiElement {
   @Nullable
   CrystalClassVarAccess getClassVarAccess();
 
-  @NotNull
+  @Nullable
+  CrystalDotSpaceStatement getDotSpaceStatement();
+
+  @Nullable
   CrystalExpression getExpression();
 
   @Nullable
