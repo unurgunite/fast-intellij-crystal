@@ -630,7 +630,7 @@ private macro_escaped_interpolation ::= MACRO_INTERPOLATION_BEGIN (macro_control
 // controls; keep macro bodies token-flat like everything else here).
 private macro_percent_literal ::= PERCENT_LITERAL_BEGIN macro_percent_content* PERCENT_LITERAL_END
                                 | PERCENT_SYMBOL_BEGIN macro_percent_symbol_content* PERCENT_SYMBOL_END
-private macro_percent_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
+private macro_percent_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
 private macro_percent_symbol_content ::= SYMBOL_LITERAL | NEWLINE
 
 private macro_control_token ::= IDENTIFIER | CONSTANT | INSTANCE_VAR | CLASS_VAR
@@ -934,7 +934,7 @@ break_expression ::= BREAK assignment (COMMA NLS expression)*
 next_expression ::= NEXT assignment (COMMA NLS expression)*
                   | NEXT expression? (COMMA NLS expression)*
 
-yield_statement ::= YIELD [LPAREN argument_list_macro RPAREN | bare_argument_list] [postfix_modifier] {pin=1}
+yield_statement ::= YIELD [LPAREN argument_list_macro RPAREN | bare_argument_list] [(OR_OR | AND_AND) NLS expression] [postfix_modifier] {pin=1}
 // `yield` whose paren args contain a macro-generated tuple `{% for %}` body
 // (`yield({elem, {% for %} other_elem{{i}}, {% end %}})` — enumerable.cr
 // `zip`): the flat macro controls break argument_list's `argument (COMMA
@@ -948,7 +948,7 @@ yield_statement ::= YIELD [LPAREN argument_list_macro RPAREN | bare_argument_lis
 // (trailing real args + `)`), so `yield({% for %}a,{% end %}b, c)` works.
 private argument_list_macro ::= &MACRO_CONTROL_BEGIN (macro_control | argument | macro_control_token | COMMA | NEWLINE)+
 
-yield_expression ::= YIELD [LPAREN NLS argument_list NLS RPAREN | expression (COMMA NLS expression)*] {pin=1}
+yield_expression ::= YIELD [LPAREN NLS argument_list NLS RPAREN | !(IF | UNLESS | WHILE | UNTIL | RESCUE) expression (COMMA NLS expression)*] [(OR_OR | AND_AND) NLS expression] [postfix_modifier] {pin=1}
 
 with_yield_statement ::= WITH expression YIELD {pin=1}
 
@@ -1045,7 +1045,7 @@ private assign_op ::= ASSIGN | PLUS_ASSIGN | MINUS_ASSIGN | STAR_ASSIGN | SLASH_
 // NLS around the tail tokens: the `:` branch may start on the next line
 // (`? from + X\n : (...) ? ...` — range/bsearch.cr:52), same NLS discipline
 // as every other binary operator in this tower (OR_OR NLS, EQ NLS, ...).
-expression ::= or_expression [QUESTION NLS expression NLS COLON NLS expression]
+expression ::= or_expression [QUESTION NLS (assignment | expression | bare_command_expression) NLS COLON NLS (assignment | expression | bare_command_expression) &(RPAREN | COMMA | NEWLINE | SEMICOLON | RBRACKET | RBRACE | END | DO | IF | UNLESS | WHILE | UNTIL | RESCUE | THEN | ELSE | ELSIF | MACRO_INTERPOLATION_END | STRING_INTERPOLATION_END | endOfFile)]
 
 private or_expression ::= and_expression (OR_OR NLS and_expression)*
 
@@ -1246,6 +1246,7 @@ dot_space_statement ::= dot_space_receiver bare_space_args [block]
 // External rule: the current `{{` must touch the previous token.
 external gluedInterpolation ::= parseGluedInterpolation
 external gluedColon ::= parseGluedColon
+external endOfFile ::= parseEndOfFile
 
 // A `[` after a dot-call method is an index when glued (`foo.bar[0]`) and a
 // space-first array argument when separated by whitespace (`Foo.new [1, 2]`).
@@ -1331,7 +1332,7 @@ private primary_expression ::= grouped_expression
                              // ahead of `namespace_access` only for the `?` form.
                              // (A general type-as-value arm here broke 5
                              // resolution tests — do not widen it.)
-                             | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE)
+                             | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE | RBRACE | RBRACKET)
                              // Typed brace literal in positional value position:
                              // `Type{"k" => v}` has no named-argument colon in
                              // front of it. Only `{`-shaped literals belong here:
@@ -1359,8 +1360,12 @@ private primary_expression ::= grouped_expression
                              | macro_control
                              | if_statement
                              | unless_statement
+                             | while_statement
+                             | until_statement
+                             | select_statement
                              | case_statement
                              | begin_statement
+                             | escaped_macro_statement
                              | return_expression
                              | break_expression
                              | next_expression
@@ -1882,7 +1887,7 @@ private decl_bare_complex_scan ::= &((IDENTIFIER | CONSTANT | DOUBLE_COLON | DOT
 // This prevents the bare argument from eating the 'do' that belongs to the outer method call
 // Same single-alternative shape as `expression` (see above): the old
 // three-alternative form triple-parsed every bare expression node.
-private bare_expression ::= bare_or_expression [QUESTION NLS expression NLS COLON NLS expression]
+private bare_expression ::= bare_or_expression [QUESTION NLS (assignment | bare_expression) NLS COLON NLS (assignment | bare_expression) &(RPAREN | COMMA | NEWLINE | SEMICOLON | RBRACKET | RBRACE | END | DO | IF | UNLESS | WHILE | UNTIL | RESCUE | THEN | ELSE | ELSIF | MACRO_INTERPOLATION_END | STRING_INTERPOLATION_END | endOfFile)]
 
 private bare_or_expression ::= bare_and_expression (OR_OR NLS bare_and_expression)*
 
@@ -1961,6 +1966,7 @@ private bare_primary_expression ::= &(IDENTIFIER bare_expression (COMMA | COLON)
                                   | uninitialized_expression
                                   | asm_expression
                                   | macro_interpolation
+                                  | escaped_macro_statement
                                   | return_expression
                                   | break_expression
                                   | next_expression
@@ -2047,11 +2053,13 @@ private literal ::= INTEGER_LITERAL
                   | heredoc_literal
                   | percent_literal
 
-string_expression ::= (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)+
+private interpolation_expression ::= (assignment | expression) [postfix_modifier]
 
-regex_expression ::= REGEX_BEGIN (REGEX_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* REGEX_END
+string_expression ::= (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)+
 
-command_expression ::= COMMAND_BEGIN (COMMAND_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* COMMAND_END
+regex_expression ::= REGEX_BEGIN (REGEX_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* REGEX_END
+
+command_expression ::= COMMAND_BEGIN (COMMAND_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* COMMAND_END
 
 // A heredoc used as the last call argument puts the closing bracket before the
 // body (`foo(<<-TXT)`), so START and the body are NOT contiguous: the lexer
@@ -2068,18 +2076,18 @@ command_expression ::= COMMAND_BEGIN (COMMAND_LITERAL | STRING_ESCAPE | STRING_I
 // another opener is still queued (`{<<-A, <<-B`), the tokens that follow belong
 // to that earlier heredoc, so the lexer marks this opener STACKED and it stays
 // an empty literal while both bodies are deferred to the enclosing list.
-heredoc_literal ::= HEREDOC_START (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* HEREDOC_END?
+heredoc_literal ::= HEREDOC_START (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* HEREDOC_END?
                   | HEREDOC_START_STACKED
-heredoc_deferred_body ::= (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* HEREDOC_END
+heredoc_deferred_body ::= (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* HEREDOC_END
 
 percent_literal ::= PERCENT_LITERAL_BEGIN percent_literal_content* PERCENT_LITERAL_END
                   | PERCENT_SYMBOL_BEGIN percent_symbol_content* PERCENT_SYMBOL_END
 
-private percent_literal_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
+private percent_literal_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
 
 private percent_symbol_content ::= SYMBOL_LITERAL | NEWLINE
 
-symbol_string_expression ::= SYMBOL_COLON (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)+
+symbol_string_expression ::= SYMBOL_COLON (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)+
 
 // `[] of T1, T2, ... -> Ret?`: the `of` argument is a multi-param PROC type
 // (`[] of Int32, ::Exception? ->` — at_exit_handlers.cr). Verified with real

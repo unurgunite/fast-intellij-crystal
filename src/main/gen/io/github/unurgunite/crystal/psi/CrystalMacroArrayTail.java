@@ -50,6 +50,9 @@ public interface CrystalMacroArrayTail extends PsiElement {
   List<CrystalDotCallAccess> getDotCallAccessList();
 
   @NotNull
+  List<CrystalEscapedMacroStatement> getEscapedMacroStatementList();
+
+  @NotNull
   List<CrystalExpression> getExpressionList();
 
   @NotNull
@@ -110,6 +113,9 @@ public interface CrystalMacroArrayTail extends PsiElement {
   List<CrystalReturnExpression> getReturnExpressionList();
 
   @NotNull
+  List<CrystalSelectStatement> getSelectStatementList();
+
+  @NotNull
   List<CrystalSizeofExpression> getSizeofExpressionList();
 
   @NotNull
@@ -140,7 +146,13 @@ public interface CrystalMacroArrayTail extends PsiElement {
   List<CrystalUnlessStatement> getUnlessStatementList();
 
   @NotNull
+  List<CrystalUntilStatement> getUntilStatementList();
+
+  @NotNull
   List<CrystalVariableReference> getVariableReferenceList();
+
+  @NotNull
+  List<CrystalWhileStatement> getWhileStatementList();
 
   @NotNull
   List<CrystalYieldExpression> getYieldExpressionList();

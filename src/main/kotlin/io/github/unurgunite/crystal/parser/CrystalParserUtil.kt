@@ -67,5 +67,15 @@ abstract class CrystalParserUtil : GeneratedParserUtilBase() {
             builder.advanceLexer()
             return true
         }
+
+        /** Succeeds at end of input; used as an allowed ternary terminator. */
+        @JvmStatic
+        fun parseEndOfFile(
+            builder: PsiBuilder,
+            level: Int,
+        ): Boolean {
+            if (!recursion_guard_(builder, level, "parseEndOfFile")) return false
+            return builder.eof()
+        }
     }
 }

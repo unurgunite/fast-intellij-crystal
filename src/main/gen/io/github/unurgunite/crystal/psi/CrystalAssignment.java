@@ -44,6 +44,9 @@ public interface CrystalAssignment extends PsiElement {
   CrystalDotSpaceStatement getDotSpaceStatement();
 
   @NotNull
+  List<CrystalEscapedMacroStatement> getEscapedMacroStatementList();
+
+  @NotNull
   List<CrystalExpression> getExpressionList();
 
   @Nullable
@@ -110,6 +113,9 @@ public interface CrystalAssignment extends PsiElement {
   List<CrystalReturnExpression> getReturnExpressionList();
 
   @NotNull
+  List<CrystalSelectStatement> getSelectStatementList();
+
+  @NotNull
   List<CrystalSizeofExpression> getSizeofExpressionList();
 
   @NotNull
@@ -140,7 +146,13 @@ public interface CrystalAssignment extends PsiElement {
   List<CrystalUnlessStatement> getUnlessStatementList();
 
   @NotNull
+  List<CrystalUntilStatement> getUntilStatementList();
+
+  @NotNull
   List<CrystalVariableReference> getVariableReferenceList();
+
+  @NotNull
+  List<CrystalWhileStatement> getWhileStatementList();
 
   @NotNull
   List<CrystalYieldExpression> getYieldExpressionList();
