@@ -762,7 +762,7 @@ property_macro ::= property_macro_name (bare_property_arg (COMMA NLS bare_proper
 
 private property_macro_name ::= "getter?" | "getter" | "setter?" | "setter" | "property?" | "property" | "class_getter?" | "class_getter" | "class_setter?" | "class_setter" | "class_property?" | "class_property"
 
-private bare_property_arg ::= [LPAREN] (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL) [COLON type_reference] [RPAREN] [ASSIGN expression]
+private bare_property_arg ::= [LPAREN] (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL | macro_interpolation) [COLON type_reference] [RPAREN] [ASSIGN expression]
 
 property_declaration ::= (instance_var_access | class_var_access | IDENTIFIER | SELF DOT IDENTIFIER) COLON type_reference [ASSIGN expression]
 
@@ -1275,7 +1275,7 @@ private interpolated_method_segment ::= IDENTIFIER gluedInterpolation macro_inte
 // The segment may be macro-generated (`Severity::{{severity}}` — at runtime a real
 // constant); the mixin returns null without a CONSTANT child, so resolution degrades
 // gracefully instead of failing the parse.
-namespace_access ::= DOUBLE_COLON (CONSTANT | macro_interpolation) {
+namespace_access ::= DOUBLE_COLON (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?) {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalNamespaceAccessMixin"
 }
 
@@ -1447,7 +1447,9 @@ private index_assign_suffix ::= [QUESTION] assign_op NLS? (assignment | expressi
 bare_command_expression ::= [DOUBLE_COLON] (IDENTIFIER | SELECT | UNION) !COLON !LPAREN !DOT !LBRACKET !binary_op_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
                           | [DOUBLE_COLON] CONSTANT !COLON !LPAREN !DOT !(DOUBLE_COLON (CONSTANT | macro_interpolation) qualified_path_rest (LPAREN | DOT | QUESTION | COMMA)) !LBRACKET !binary_op_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
                           | (SUPER | PREVIOUS_DEF) !LPAREN (!LBRACE bare_argument_list [block] | block) [postfix_modifier]
-                          | macro_callee_call [block] [postfix_modifier] {
+                          // The block lives in macro_callee_call (block-only arm):
+                          // a second [block] here would duplicate the slot.
+                          | macro_callee_call [postfix_modifier] {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalMethodCallExpressionMixin"
 }
 
@@ -1597,7 +1599,7 @@ implicit_object_call ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference
 call_args ::= LPAREN NLS argument_list NLS heredoc_deferred_body* NLS RPAREN
             | LPAREN NLS heredoc_deferred_body* NLS RPAREN
 
-argument_list ::= (macro_arg_splice | argument | macro_control) (NLS COMMA NLS heredoc_deferred_body* NLS (macro_arg_splice | argument | macro_control) | NLS heredoc_deferred_body)* [NLS COMMA]
+argument_list ::= (macro_arg_splice | argument | macro_control) (NLS COMMA NLS heredoc_deferred_body* NLS (macro_arg_splice | argument | macro_control) | NLS heredoc_deferred_body | NLS &(MACRO_INTERPOLATION_BEGIN) (argument | macro_interpolation | macro_control))* [NLS COMMA]
 
 argument ::= STAR expression
            | SPLAT expression
@@ -1623,7 +1625,7 @@ argument ::= STAR expression
 // Transparent (private): control-free lists commit through `argument` exactly
 // as before (goldens confirm zero shape change). `+` (not `*`) keeps lone
 // `{% if x %}` controls on the plain macro_control alternative.
-private macro_arg_splice ::= macro_control (NLS (argument | macro_control))+
+private macro_arg_splice ::= macro_control (NLS (argument | macro_control | macro_interpolation))+
 
 // `{% for %}` / `{% if %}` generating whole arguments inside call args
 // (`call(*args, {% for i in 0...n %} arg{{i}}, {% end %})` — proc.cr): the loop
@@ -2220,7 +2222,7 @@ variable_reference ::= GLOBAL_VAR | CONSTANT | IDENTIFIER macro_interpolation | 
 // the guard the `- other` parses as a unary-minus bare arg and orphans the
 // binary shape (big_int.cr hash values). Legit `{{m}} path, ...` unaffected:
 // `path` is not an operator, guard passes.
-private macro_callee_call ::= macro_interpolation !binary_op_lookahead bare_argument_list
+private macro_callee_call ::= macro_interpolation !binary_op_lookahead (bare_argument_list [block] | block)
 
 // ==================== Type References ====================
 
@@ -2250,7 +2252,7 @@ private type_single ::= STAR type_path [type_arguments] [QUESTION]
                       | macro_interpolation [QUESTION]
                       | IDENTIFIER
 
-type_path ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation) (DOUBLE_COLON (CONSTANT | macro_interpolation))* {
+type_path ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?) (DOUBLE_COLON (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?))* {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalTypePathMixin"
 }
 
@@ -2278,7 +2280,7 @@ private type_parameter_item ::= [STAR] CONSTANT [ASSIGN type_reference]
 
 // A leading `::` re-opens the top level (`class ::HTTP::Server::Response`,
 // `lib ::LibC`) and is legal on every type definition header.
-private type_name ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation) (DOUBLE_COLON (CONSTANT | macro_interpolation))*
+private type_name ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?) (DOUBLE_COLON (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?))*
 
 // ==================== Typeof / Sizeof ====================
 

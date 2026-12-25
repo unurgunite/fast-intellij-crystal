@@ -16,4 +16,7 @@ public interface CrystalArgumentList extends PsiElement {
   @NotNull
   List<CrystalMacroControl> getMacroControlList();
 
+  @NotNull
+  List<CrystalMacroInterpolation> getMacroInterpolationList();
+
 }
