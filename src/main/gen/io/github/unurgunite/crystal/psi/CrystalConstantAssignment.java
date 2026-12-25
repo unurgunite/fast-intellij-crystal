@@ -15,4 +15,7 @@ public interface CrystalConstantAssignment extends CrystalNamedElement, StubBase
   @Nullable
   CrystalPostfixModifier getPostfixModifier();
 
+  @Nullable
+  CrystalTypeReference getTypeReference();
+
 }
