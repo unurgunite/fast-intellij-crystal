@@ -932,7 +932,11 @@ SYMBOL_OP = ":" ( "!" | "!=" | "!~" | "**" | "*" | "/" | "//" | "%" | "+" | "-" 
   {INSTANCE_VAR}       { return track(CrystalTypes.INSTANCE_VAR); }
   {CLASS_VAR}          { return track(CrystalTypes.CLASS_VAR); }
   {GLOBAL_VAR}         { return track(CrystalTypes.GLOBAL_VAR); }
-  {DEC_INT}            { return track(CrystalTypes.INTEGER_LITERAL); }
+  {INTEGER}            { return track(CrystalTypes.INTEGER_LITERAL); }
+  {DEC_INT} "." {DEC_INT} (("e" | "E") ("+" | "-")? {DEC_INT})? {FLOAT_SUFFIX}  { return track(CrystalTypes.FLOAT_LITERAL); }
+  {DEC_INT} ("e" | "E") ("+" | "-")? {DEC_INT} {FLOAT_SUFFIX}                    { return track(CrystalTypes.FLOAT_LITERAL); }
+  {DEC_INT} "_f" ("32" | "64")                                                    { return track(CrystalTypes.FLOAT_LITERAL); }
+  {DEC_INT} "f" ("32" | "64")                                                     { return track(CrystalTypes.FLOAT_LITERAL); }
   \"                   { pushState(STRING); return track(CrystalTypes.STRING_LITERAL); }
   {CHAR_LITERAL}       { return track(CrystalTypes.CHAR_LITERAL); }
   "."                  { return track(CrystalTypes.DOT); }
@@ -949,6 +953,7 @@ SYMBOL_OP = ":" ( "!" | "!=" | "!~" | "**" | "*" | "/" | "//" | "%" | "+" | "-" 
   "&&"                 { return track(CrystalTypes.AND_AND); }
   "||"                 { return track(CrystalTypes.OR_OR); }
   "=>"                 { return track(CrystalTypes.DOUBLE_ARROW); }
+  "->"                 { return track(CrystalTypes.ARROW); }
   "+"                  { return track(CrystalTypes.PLUS); }
   "-"                  { return track(CrystalTypes.MINUS); }
   // `**`, `<<`, `>>`, `//` (`"#{2 ** 3}"`, `"#{a << 2}"`, `"#{n // m}"` —
@@ -999,7 +1004,12 @@ SYMBOL_OP = ":" ( "!" | "!=" | "!~" | "**" | "*" | "/" | "//" | "%" | "+" | "-" 
   "\\" .               { // `%q` is backslash-literal (single-quote-like): `\` never escapes,
                           // so `\)` is content `\` + close. Push the closer back and emit
                           // the lone backslash as content; the next round closes via `.`.
-                          if (percentNoEscape && yycharat(1) == percentCloseChar) { yypushback(1); return track(percentTokenType); }
+                          if (percentNoEscape) {
+                            char c = yycharat(1);
+                            if (c == percentCloseChar) { yypushback(1); return track(percentTokenType); }
+                            if (c == percentOpenChar && percentOpenChar != '|') { percentDepth++; }
+                            return track(percentTokenType);
+                          }
                           if (percentTokenType == CrystalTypes.STRING_LITERAL || percentTokenType == CrystalTypes.COMMAND_LITERAL) { return track(CrystalTypes.STRING_ESCAPE); } return track(percentTokenType); }
   {NEWLINE}            { return track(percentTokenType); }
 }
@@ -1118,6 +1128,12 @@ SYMBOL_OP = ":" ( "!" | "!=" | "!~" | "**" | "*" | "/" | "//" | "%" | "+" | "-" 
   // end at EOF
   "end"               { macroBodyAtLineStart = false; if (macroBodyDepth == 0) { yybegin(YYINITIAL); return track(CrystalTypes.END); }
                          macroBodyDepth--; return track(CrystalTypes.MACRO_BODY_CONTENT); }
+  // `abstract def` has no `end` of its own (macro body text like
+  // `abstract def {{name}}`): consume it as one content token before the
+  // generic `def` opener counter below would count it and swallow the macro's
+  // closing `end`.
+  "abstract" [ \t]+ "def" / [ \t\r\n(]
+                       { macroBodyAtLineStart = false; return track(CrystalTypes.MACRO_BODY_CONTENT); }
   // Block openers that always start blocks (never postfix)
   ("def" | "class" | "module" | "struct" | "enum" | "lib" | "fun" | "macro" | "case" | "begin" | "select" | "annotation") / [ \t\r\n(]
                        { macroBodyDepth++; macroBodyAtLineStart = false; return track(CrystalTypes.MACRO_BODY_CONTENT); }

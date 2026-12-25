@@ -34,9 +34,15 @@ public class CrystalConditionImpl extends ASTWrapperPsiElement implements Crysta
   }
 
   @Override
-  @NotNull
+  @Nullable
+  public CrystalDotSpaceStatement getDotSpaceStatement() {
+    return PsiTreeUtil.getChildOfType(this, CrystalDotSpaceStatement.class);
+  }
+
+  @Override
+  @Nullable
   public CrystalExpression getExpression() {
-    return notNullChild(PsiTreeUtil.getChildOfType(this, CrystalExpression.class));
+    return PsiTreeUtil.getChildOfType(this, CrystalExpression.class);
   }
 
   @Override

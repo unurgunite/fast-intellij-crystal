@@ -103,8 +103,8 @@ public interface CrystalLibExternalVar extends PsiElement {
   @Nullable
   CrystalSizeofExpression getSizeofExpression();
 
-  @Nullable
-  CrystalStringExpression getStringExpression();
+  @NotNull
+  List<CrystalStringExpression> getStringExpressionList();
 
   @Nullable
   CrystalSymbolStringExpression getSymbolStringExpression();

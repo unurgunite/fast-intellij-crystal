@@ -28,6 +28,24 @@ class CrystalTypeCheckOperatorOperandsTest : BasePlatformTestCase() {
         myFixture.checkHighlighting()
     }
 
+    fun testLogicalOrWithRaiseDoesNotInheritReceiverType() {
+        // `raw.try(&.to_s)` has an unknown return type; falling back to the
+        // receiver's `Int32?` made `name = ... || raise` look like Int32?.
+        myFixture.configureByText(
+            "test.cr",
+            """
+            def take_name(value : String)
+            end
+
+            def handle(raw : Int32?)
+              name = raw.try(&.to_s) || raise "nope"
+              take_name(name)
+            end
+            """.trimIndent(),
+        )
+        myFixture.checkHighlighting()
+    }
+
     fun testDottedComparisonYieldsBool() {
         myFixture.configureByText(
             "test.cr",

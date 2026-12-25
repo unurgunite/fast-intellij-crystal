@@ -71,6 +71,12 @@ public interface CrystalStatement extends PsiElement {
   CrystalPropertyDeclaration getPropertyDeclaration();
 
   @Nullable
+  CrystalPropertyMacro getPropertyMacro();
+
+  @Nullable
+  CrystalRequireStatement getRequireStatement();
+
+  @Nullable
   CrystalReturnStatement getReturnStatement();
 
   @Nullable

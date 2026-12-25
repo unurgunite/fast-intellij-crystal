@@ -220,9 +220,9 @@ public class CrystalLibExternalVarImpl extends ASTWrapperPsiElement implements C
   }
 
   @Override
-  @Nullable
-  public CrystalStringExpression getStringExpression() {
-    return PsiTreeUtil.getChildOfType(this, CrystalStringExpression.class);
+  @NotNull
+  public List<CrystalStringExpression> getStringExpressionList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalStringExpression.class);
   }
 
   @Override

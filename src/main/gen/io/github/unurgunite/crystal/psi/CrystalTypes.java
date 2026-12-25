@@ -141,7 +141,6 @@ public interface CrystalTypes {
   IElementType AND_AND = new CrystalTokenType("AND_AND");
   IElementType AND_AND_ASSIGN = new CrystalTokenType("AND_AND_ASSIGN");
   IElementType ANNOTATION = new CrystalTokenType("ANNOTATION");
-  IElementType ANY_TOKEN = new CrystalTokenType("ANY_TOKEN");
   IElementType ARROW = new CrystalTokenType("ARROW");
   IElementType AS = new CrystalTokenType("AS");
   IElementType ASM = new CrystalTokenType("ASM");
