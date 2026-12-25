@@ -121,21 +121,11 @@ object CrystalCollectionTypeResolver {
         // `{A, B}?` and `{a: A}` are sugar for `Tuple`/`NamedTuple`: a nilable
         // tuple still indexes to its members.
         val bare = normalizeIndexedReceiver(receiverType)
-        if (bare.startsWith("Tuple(")) {
-            val index = indexText.toIntOrNull() ?: return null
-            val members = tupleMembers(bare)
-            // Negative indexes count from the end, as in Crystal.
-            val resolved = if (index < 0) members.getOrNull(members.size + index) else members.getOrNull(index)
-            return resolved?.let { ResolvedType(it) }
+        return when {
+            bare.startsWith("Tuple(") -> tupleElementType(bare, indexText)
+            bare.startsWith(NAMED_TUPLE_PREFIX) -> namedTupleElementType(bare, indexText)
+            else -> genericElementType(bare, indexText)
         }
-        if (bare.startsWith(NAMED_TUPLE_PREFIX)) return namedTupleElementType(bare, indexText)
-        val generic = bare.substringBefore('(')
-        if (generic !in INDEXABLE_GENERICS) return null
-        return io.github.unurgunite.crystal.type.CrystalMethodReturnTypeInference
-            .splitTypeNames(bare.substringAfter('(', "").removeSuffix(")"))
-            .firstOrNull()
-            ?.trim()
-            ?.let { ResolvedType(it) }
     }
 
     /**
@@ -182,52 +172,10 @@ object CrystalCollectionTypeResolver {
             .map { it.substringBefore(':').trim() to it.substringAfter(':', "").trim() }
             .filter { it.first.isNotEmpty() && it.second.isNotEmpty() }
 
-    /** Containers whose `[]` yields their single element type. */
-    private val INDEXABLE_GENERICS = setOf("Array", "Set", "Slice", "Deque", "Enumerable", "Iterator")
-
     /**
      * Members of `Tuple(A, B)`, split on top-level commas only — a member may
      * itself be generic (`Hash(String, Int32)`) or a union (`Int32 | Nil`).
      */
-    private fun tupleMembers(tupleType: String): List<String> {
-        val inner = tupleType.removePrefix("Tuple(").removeSuffix(")")
-        val members = mutableListOf<String>()
-        var depth = 0
-        var current = StringBuilder()
-        for (ch in inner) {
-            when (ch) {
-                '(', '[', '{' -> {
-                    depth++
-                    current.append(ch)
-                }
-
-                ')', ']', '}' -> {
-                    depth = maxOf(0, depth - 1)
-                    current.append(ch)
-                }
-
-                ',' -> {
-                    if (depth == 0) {
-                        members.add(current.toString().trim())
-                        current = StringBuilder()
-                    } else {
-                        current.append(ch)
-                    }
-                }
-
-                else -> {
-                    current.append(ch)
-                }
-            }
-        }
-        current
-            .toString()
-            .trim()
-            .takeIf { it.isNotEmpty() }
-            ?.let { members.add(it) }
-        return members
-    }
-
     private fun resolveTupleLiteral(expr: CrystalTupleLiteral): ResolvedType? {
         val elements = expr.expressionList.expressionList
         if (elements.isEmpty()) return null
@@ -274,3 +222,93 @@ private fun resolveNamedTuple(entries: List<CrystalHashEntry>): ResolvedType? {
 }
 
 private val LABEL_KEY = Regex("^[a-zA-Z_]\\w*[?!]?$")
+
+/** Single element of an indexable container, or the container for a slice. */
+private val INDEXABLE_GENERICS = setOf("Array", "Set", "Slice", "Deque", "Enumerable", "Iterator")
+
+/** Containers where `[range]` yields the container itself. */
+private val SLICEABLE_GENERICS = setOf("Array", "Slice", "Deque")
+
+private fun genericElementType(
+    bare: String,
+    indexText: String,
+): ResolvedType? {
+    val isSlice = isSliceIndex(indexText)
+    if (bare == "String") return ResolvedType(if (isSlice) "String" else "Char")
+    val generic = bare.substringBefore('(')
+    if (generic !in INDEXABLE_GENERICS) return null
+    // `arr[1..]` / `arr[i, n]` yields the collection itself, not one element.
+    if (isSlice) return if (generic in SLICEABLE_GENERICS) ResolvedType(bare) else null
+    return io.github.unurgunite.crystal.type.CrystalMethodReturnTypeInference
+        .splitTypeNames(bare.substringAfter('(', "").removeSuffix(")"))
+        .firstOrNull()
+        ?.trim()
+        ?.let { ResolvedType(it) }
+}
+
+private fun tupleElementType(
+    tuple: String,
+    indexText: String,
+): ResolvedType? {
+    val index = indexText.toIntOrNull() ?: return null
+    val members = tupleMembers(tuple)
+    // Negative indexes count from the end, as in Crystal.
+    val resolved = if (index < 0) members.getOrNull(members.size + index) else members.getOrNull(index)
+    return resolved?.let { ResolvedType(it) }
+}
+
+/**
+ * `arr[range]` / `arr[i, n]` is a slice, not an element read. Only a
+ * top-level `..` or comma counts: `h[{1, 2}]` still indexes one key.
+ */
+private fun isSliceIndex(indexText: String): Boolean {
+    var depth = 0
+    for ((i, ch) in indexText.withIndex()) {
+        when (ch) {
+            '(', '[', '{' -> depth++
+            ')', ']', '}' -> depth = maxOf(0, depth - 1)
+            ',' -> if (depth == 0) return true
+            '.' -> if (depth == 0 && indexText.getOrNull(i + 1) == '.') return true
+        }
+    }
+    return false
+}
+
+private fun tupleMembers(tupleType: String): List<String> {
+    val inner = tupleType.removePrefix("Tuple(").removeSuffix(")")
+    val members = mutableListOf<String>()
+    var depth = 0
+    var current = StringBuilder()
+    for (ch in inner) {
+        when (ch) {
+            '(', '[', '{' -> {
+                depth++
+                current.append(ch)
+            }
+
+            ')', ']', '}' -> {
+                depth = maxOf(0, depth - 1)
+                current.append(ch)
+            }
+
+            ',' -> {
+                if (depth == 0) {
+                    members.add(current.toString().trim())
+                    current = StringBuilder()
+                } else {
+                    current.append(ch)
+                }
+            }
+
+            else -> {
+                current.append(ch)
+            }
+        }
+    }
+    current
+        .toString()
+        .trim()
+        .takeIf { it.isNotEmpty() }
+        ?.let { members.add(it) }
+    return members
+}
