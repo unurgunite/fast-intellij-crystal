@@ -1205,7 +1205,7 @@ dot_call_access ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference NLS 
                   // whitespace-blind, so this also turns the rarer glued
                   // `recv.method -x` into subtraction: parenthesise it
                   // (`recv.method(-x)`) — same tradeoff as bare_command_expression.
-                  | DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
+                  | DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION] | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
                   // Operator DOT-call (`(seconds).*(100).trunc./(100)` — mosquito
                   // executor.cr): dot-form operator with paren args. Same PSI
                   // class (alternative, not a separate rule — a separate rule
@@ -1246,6 +1246,10 @@ dot_space_statement ::= dot_space_receiver bare_space_args [block]
 // External rule: the current `{{` must touch the previous token.
 external gluedInterpolation ::= parseGluedInterpolation
 external gluedColon ::= parseGluedColon
+
+// A `[` after a dot-call method is an index when glued (`foo.bar[0]`) and a
+// space-first array argument when separated by whitespace (`Foo.new [1, 2]`).
+external spacedBracket ::= parseSpacedBracket
 
 // The interpolation must be GLUED to the name: Crystal splices a macro name only
 // when the tokens touch (`build_{{name}}2`). A spaced `{{...}}` is an ordinary

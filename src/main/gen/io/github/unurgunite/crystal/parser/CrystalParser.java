@@ -5486,7 +5486,7 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   //                   // whitespace-blind, so this also turns the rarer glued
   //                   // `recv.method -x` into subtraction: parenthesise it
   //                   // (`recv.method(-x)`) — same tradeoff as bare_command_expression.
-  //                   | DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
+  //                   | DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION] | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
   //                   // Operator DOT-call (`(seconds).*(100).trunc./(100)` — mosquito
   //                   // executor.cr): dot-form operator with paren args. Same PSI
   //                   // class (alternative, not a separate rule — a separate rule
@@ -5621,7 +5621,7 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
+  // DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION] | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
   private static boolean dot_call_access_3(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "dot_call_access_3")) return false;
     boolean result_;
@@ -5667,25 +5667,26 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // [call_args | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]]
+  // [call_args | !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION] | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]]
   private static boolean dot_call_access_3_3(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "dot_call_access_3_3")) return false;
     dot_call_access_3_3_0(builder_, level_ + 1);
     return true;
   }
 
-  // call_args | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]
+  // call_args | !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION] | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]
   private static boolean dot_call_access_3_3_0(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0")) return false;
     boolean result_;
     Marker marker_ = enter_section_(builder_);
     result_ = call_args(builder_, level_ + 1);
     if (!result_) result_ = dot_call_access_3_3_0_1(builder_, level_ + 1);
+    if (!result_) result_ = dot_call_access_3_3_0_2(builder_, level_ + 1);
     exit_section_(builder_, marker_, null, result_);
     return result_;
   }
 
-  // !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]
+  // !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION]
   private static boolean dot_call_access_3_3_0_1(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1")) return false;
     boolean result_;
@@ -5711,19 +5712,9 @@ public class CrystalParser implements PsiParser, LightPsiParser {
     return result_;
   }
 
-  // !LBRACKET
+  // !DOT
   private static boolean dot_call_access_3_3_0_1_1(PsiBuilder builder_, int level_) {
     if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_1")) return false;
-    boolean result_;
-    Marker marker_ = enter_section_(builder_, level_, _NOT_);
-    result_ = !consumeToken(builder_, LBRACKET);
-    exit_section_(builder_, level_, marker_, result_, false, null);
-    return result_;
-  }
-
-  // !DOT
-  private static boolean dot_call_access_3_3_0_1_2(PsiBuilder builder_, int level_) {
-    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_2")) return false;
     boolean result_;
     Marker marker_ = enter_section_(builder_, level_, _NOT_);
     result_ = !consumeToken(builder_, DOT);
@@ -5732,8 +5723,8 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   }
 
   // !binary_op_lookahead
-  private static boolean dot_call_access_3_3_0_1_3(PsiBuilder builder_, int level_) {
-    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_3")) return false;
+  private static boolean dot_call_access_3_3_0_1_2(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_2")) return false;
     boolean result_;
     Marker marker_ = enter_section_(builder_, level_, _NOT_);
     result_ = !binary_op_lookahead(builder_, level_ + 1);
@@ -5742,29 +5733,133 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   }
 
   // !(YIELD !LPAREN)
-  private static boolean dot_call_access_3_3_0_1_4(PsiBuilder builder_, int level_) {
-    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_4")) return false;
+  private static boolean dot_call_access_3_3_0_1_3(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_3")) return false;
     boolean result_;
     Marker marker_ = enter_section_(builder_, level_, _NOT_);
-    result_ = !dot_call_access_3_3_0_1_4_0(builder_, level_ + 1);
+    result_ = !dot_call_access_3_3_0_1_3_0(builder_, level_ + 1);
     exit_section_(builder_, level_, marker_, result_, false, null);
     return result_;
   }
 
   // YIELD !LPAREN
-  private static boolean dot_call_access_3_3_0_1_4_0(PsiBuilder builder_, int level_) {
-    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_4_0")) return false;
+  private static boolean dot_call_access_3_3_0_1_3_0(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_3_0")) return false;
     boolean result_;
     Marker marker_ = enter_section_(builder_);
     result_ = consumeToken(builder_, YIELD);
-    result_ = result_ && dot_call_access_3_3_0_1_4_0_1(builder_, level_ + 1);
+    result_ = result_ && dot_call_access_3_3_0_1_3_0_1(builder_, level_ + 1);
     exit_section_(builder_, marker_, null, result_);
     return result_;
   }
 
   // !LPAREN
-  private static boolean dot_call_access_3_3_0_1_4_0_1(PsiBuilder builder_, int level_) {
-    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_4_0_1")) return false;
+  private static boolean dot_call_access_3_3_0_1_3_0_1(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_3_0_1")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _NOT_);
+    result_ = !consumeToken(builder_, LPAREN);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // &spacedBracket
+  private static boolean dot_call_access_3_3_0_1_4(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_4")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _AND_);
+    result_ = parseSpacedBracket(builder_, level_ + 1);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // [QUESTION]
+  private static boolean dot_call_access_3_3_0_1_6(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_6")) return false;
+    consumeToken(builder_, QUESTION);
+    return true;
+  }
+
+  // !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]
+  private static boolean dot_call_access_3_3_0_2(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_);
+    result_ = dot_call_access_3_3_0_2_0(builder_, level_ + 1);
+    result_ = result_ && dot_call_access_3_3_0_2_1(builder_, level_ + 1);
+    result_ = result_ && dot_call_access_3_3_0_2_2(builder_, level_ + 1);
+    result_ = result_ && dot_call_access_3_3_0_2_3(builder_, level_ + 1);
+    result_ = result_ && dot_call_access_3_3_0_2_4(builder_, level_ + 1);
+    result_ = result_ && bare_argument_list(builder_, level_ + 1);
+    result_ = result_ && dot_call_access_3_3_0_2_6(builder_, level_ + 1);
+    exit_section_(builder_, marker_, null, result_);
+    return result_;
+  }
+
+  // !LBRACE
+  private static boolean dot_call_access_3_3_0_2_0(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_0")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _NOT_);
+    result_ = !consumeToken(builder_, LBRACE);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // !LBRACKET
+  private static boolean dot_call_access_3_3_0_2_1(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_1")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _NOT_);
+    result_ = !consumeToken(builder_, LBRACKET);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // !DOT
+  private static boolean dot_call_access_3_3_0_2_2(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_2")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _NOT_);
+    result_ = !consumeToken(builder_, DOT);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // !binary_op_lookahead
+  private static boolean dot_call_access_3_3_0_2_3(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_3")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _NOT_);
+    result_ = !binary_op_lookahead(builder_, level_ + 1);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // !(YIELD !LPAREN)
+  private static boolean dot_call_access_3_3_0_2_4(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_4")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_, level_, _NOT_);
+    result_ = !dot_call_access_3_3_0_2_4_0(builder_, level_ + 1);
+    exit_section_(builder_, level_, marker_, result_, false, null);
+    return result_;
+  }
+
+  // YIELD !LPAREN
+  private static boolean dot_call_access_3_3_0_2_4_0(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_4_0")) return false;
+    boolean result_;
+    Marker marker_ = enter_section_(builder_);
+    result_ = consumeToken(builder_, YIELD);
+    result_ = result_ && dot_call_access_3_3_0_2_4_0_1(builder_, level_ + 1);
+    exit_section_(builder_, marker_, null, result_);
+    return result_;
+  }
+
+  // !LPAREN
+  private static boolean dot_call_access_3_3_0_2_4_0_1(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_4_0_1")) return false;
     boolean result_;
     Marker marker_ = enter_section_(builder_, level_, _NOT_);
     result_ = !consumeToken(builder_, LPAREN);
@@ -5773,8 +5868,8 @@ public class CrystalParser implements PsiParser, LightPsiParser {
   }
 
   // [QUESTION]
-  private static boolean dot_call_access_3_3_0_1_6(PsiBuilder builder_, int level_) {
-    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_1_6")) return false;
+  private static boolean dot_call_access_3_3_0_2_6(PsiBuilder builder_, int level_) {
+    if (!recursion_guard_(builder_, level_, "dot_call_access_3_3_0_2_6")) return false;
     consumeToken(builder_, QUESTION);
     return true;
   }
