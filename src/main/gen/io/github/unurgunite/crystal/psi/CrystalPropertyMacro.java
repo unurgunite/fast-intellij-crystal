@@ -14,6 +14,9 @@ public interface CrystalPropertyMacro extends PsiElement {
   List<CrystalExpression> getExpressionList();
 
   @NotNull
+  List<CrystalMacroInterpolation> getMacroInterpolationList();
+
+  @NotNull
   List<CrystalTypeReference> getTypeReferenceList();
 
 }
