@@ -70,6 +70,12 @@ class CrystalReference(
         // 1. Local scope fallback (fast — no I/O, walks up PSI tree)
         promoteToOwner(CrystalLocalScopeResolve.resolveLocal(element, name))?.let { return it }
 
+        // 1b. Enum members are not indexed (enum_constant is not a constant
+        //     assignment): resolve an unqualified member against the enclosing enum.
+        if (name.firstOrNull()?.isUpperCase() == true) {
+            resolveEnclosingEnumConstant(element, name)?.let { return it }
+        }
+
         // 2. StubIndex lookup only (fast — in-memory index, no FileTypeIndex scan).
         // Include the stdlib root explicitly: stdlib symbols come from an
         // AdditionalLibraryRootsProvider (SyntheticLibrary) whose stubs are stored
