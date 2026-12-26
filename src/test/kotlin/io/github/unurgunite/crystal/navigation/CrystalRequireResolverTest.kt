@@ -33,6 +33,13 @@ class CrystalRequireResolverTest : BasePlatformTestCase() {
         assertTrue("expected src/foo.cr, got $targets", targets.any { it.endsWith("src/foo.cr") })
     }
 
+    fun testRelativeRequireWithExplicitExtension() {
+        myFixture.addFileToProject("src/foo.cr", "module Foo; end")
+        val targets = requireTargets("require \"./foo.cr\"\n", "src/main.cr")
+        assertNotEmpty(targets)
+        assertTrue("expected src/foo.cr, got $targets", targets.any { it.endsWith("src/foo.cr") })
+    }
+
     fun testProjectSrcRequire() {
         myFixture.addFileToProject("src/thing.cr", "module Thing; end")
         val targets = requireTargets("require \"thing\"\n", "src/main.cr")
