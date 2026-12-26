@@ -21,15 +21,14 @@ internal fun findEnumConstant(
     name: String,
 ): PsiElement? {
     val body = enumDef.enumBody ?: return null
-    for (constant in body.enumConstantList) {
-        val leaf =
+    return body.enumConstantList
+        .asSequence()
+        .mapNotNull { constant ->
             constant.node
                 .getChildren(null)
                 .firstOrNull { it.elementType == CrystalTypes.CONSTANT }
-                ?.psi ?: continue
-        if (leaf.text == name) return leaf
-    }
-    return null
+                ?.psi
+        }.firstOrNull { it.text == name }
 }
 
 /** Unqualified enum member used inside the enum body (`when Pure`). */
@@ -65,10 +64,9 @@ internal fun resolveQualifiedEnumConstant(
             scope,
             CrystalNamedElement::class.java,
         )
-    for (candidate in candidates) {
-        if (candidate !is CrystalEnumDefinition) continue
-        if (enumName.contains("::") && CrystalPsiUtils.buildQualifiedName(candidate) != enumName) continue
-        findEnumConstant(candidate, member)?.let { return it }
-    }
-    return null
+    return candidates
+        .asSequence()
+        .filterIsInstance<CrystalEnumDefinition>()
+        .filter { !enumName.contains("::") || CrystalPsiUtils.buildQualifiedName(it) == enumName }
+        .firstNotNullOfOrNull { findEnumConstant(it, member) }
 }

@@ -1,6 +1,7 @@
 package io.github.unurgunite.crystal.psi.references
 
 import com.intellij.lang.ASTNode
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFileFactory
@@ -46,9 +47,25 @@ class CrystalNamespaceReference(
         val fullName = buildFullName()
         val isGlobal = isRooted()
 
-        // 1. Try full path first (for namespace-defined classes: `class A::B`).
-        //    Rooted paths skip local candidates (see [isLocalCandidate]); a lone
-        //    rooted name (`::Foo`) additionally takes top-level candidates only.
+        return resolveByFullName(project, scope, fullName, isGlobal)
+            ?: resolveBySimpleName(project, scope, fullName, isGlobal)
+            ?: resolveQualifiedEnumConstant(project, fullName)
+            ?: CrystalReference.resolveStdlibSymbol(project, fullName)
+            ?: CrystalReference.resolveStdlibSymbol(project, simpleName)
+    }
+
+    /**
+     * Full-path lookup (`class A::B`), then the filtered simple-name lookup for
+     * lexically-nested classes (`Foo::Sub` vs `Bar::Sub`). Rooted paths skip
+     * local candidates (see [isLocalCandidate]); a lone rooted name (`::Foo`)
+     * additionally takes top-level candidates only.
+     */
+    private fun resolveByFullName(
+        project: Project,
+        scope: GlobalSearchScope,
+        fullName: String,
+        isGlobal: Boolean,
+    ): PsiElement? {
         val byFullName =
             StubIndex.getElements(
                 CrystalClassIndex.KEY,
@@ -58,31 +75,32 @@ class CrystalNamespaceReference(
                 CrystalNamedElement::class.java,
             )
         firstNonLocal(byFullName, isGlobal, fullName == simpleName)?.let { return it }
+        if (fullName == simpleName) return null
+        return StubIndex
+            .getElements(
+                CrystalClassIndex.KEY,
+                simpleName,
+                project,
+                scope,
+                CrystalNamedElement::class.java,
+            ).firstOrNull { candidate ->
+                CrystalPsiUtils.buildQualifiedName(candidate) == fullName &&
+                    (!isGlobal || !isLocalCandidate(candidate))
+            }
+    }
 
-        // 2. Fall back to filtered simple-name lookup (for lexically-nested classes).
-        //    Filter by qualified name to disambiguate: Foo::Sub vs Bar::Sub.
-        if (fullName != simpleName) {
-            val candidates =
-                StubIndex.getElements(
-                    CrystalClassIndex.KEY,
-                    simpleName,
-                    project,
-                    scope,
-                    CrystalNamedElement::class.java,
-                )
-            val filtered =
-                candidates.firstOrNull { candidate ->
-                    CrystalPsiUtils.buildQualifiedName(candidate) == fullName &&
-                        (!isGlobal || !isLocalCandidate(candidate))
-                }
-            if (filtered != null) return filtered
-        }
-
-        // 3. Simple name only (e.g., `::Foo` — no preceding path). Rooted paths
-        //    take only top-level, non-local candidates: `::DB` inside `module DB`
-        //    must not land on the enclosing module, and `::String` must not land
-        //    on a nested `M::String`. Unindexed shards (`lib/` is not indexed)
-        //    yield no candidate → null, no false jump.
+    /**
+     * Simple-name lookup (`::Foo`). Rooted paths take only top-level, non-local
+     * candidates: `::DB` inside `module DB` must not land on the enclosing
+     * module, and `::String` must not land on a nested `M::String`. Unindexed
+     * shards (`lib/` is not indexed) yield no candidate → null, no false jump.
+     */
+    private fun resolveBySimpleName(
+        project: Project,
+        scope: GlobalSearchScope,
+        fullName: String,
+        isGlobal: Boolean,
+    ): PsiElement? =
         firstNonLocal(
             StubIndex.getElements(
                 CrystalClassIndex.KEY,
@@ -93,20 +111,7 @@ class CrystalNamespaceReference(
             ),
             isGlobal,
             requireTopLevel = fullName == simpleName,
-        )?.let { return it }
-
-        // 3b. Enum member after an enum name (`Purity::Pure`): enum constants
-        //     live in the enum body, not in CrystalClassIndex.
-        resolveQualifiedEnumConstant(project, fullName)?.let { return it }
-
-        // 4. Stdlib fallback. Constants (e.g. `Crystal::VERSION`) and macros are not in
-        //    the StubIndex (their roots live under an internal SyntheticLibrary scope), so
-        //    fall back to the cached stdlib scan. Prefer the full qualified name, then the
-        //    simple name (matches the class-index fallback above).
-        val stdlibFull = CrystalReference.resolveStdlibSymbol(project, fullName)
-        if (stdlibFull != null) return stdlibFull
-        return CrystalReference.resolveStdlibSymbol(project, simpleName)
-    }
+        )
 
     /**
      * First candidate, or — for rooted paths — the first candidate that is not
@@ -164,23 +169,9 @@ class CrystalNamespaceReference(
         // `::member` sits in a bare argument. Recover the callee prefix so the
         // qualified enum member still resolves.
         if (parts.size == 1) {
-            bareCalleePrefix()?.let { parts.add(0, it) }
+            bareCalleePrefix(element)?.let { parts.add(0, it) }
         }
         return parts.joinToString("::")
-    }
-
-    /** CONSTANT callee of an enclosing bare command, when [element] is its `::member` argument. */
-    private fun bareCalleePrefix(): String? {
-        val argument = element.parent ?: return null
-        val argumentList = argument.parent ?: return null
-        if (argument.node.elementType != CrystalTypes.BARE_ARGUMENT ||
-            argumentList.node.elementType != CrystalTypes.BARE_ARGUMENT_LIST
-        ) {
-            return null
-        }
-        val command = argumentList.parent ?: return null
-        if (command.node.elementType != CrystalTypes.BARE_COMMAND_EXPRESSION) return null
-        return command.node.findChildByType(CrystalTypes.CONSTANT)?.text
     }
 
     /**
@@ -265,3 +256,15 @@ private fun isSkipped(element: PsiElement): Boolean = element is PsiWhiteSpace |
 
 /** One `::Seg` of the chain: a namespace_access or the leading variable reference. */
 private fun isChainSegment(element: PsiElement): Boolean = element is CrystalNamespaceAccess || element is CrystalVariableReference
+
+/** CONSTANT callee of an enclosing bare command, when [element] is its `::member` argument. */
+private fun bareCalleePrefix(element: PsiElement): String? {
+    val argument = element.parent ?: return null
+    val argumentList = argument.parent ?: return null
+    val command = argumentList.parent ?: return null
+    val isMemberArgument =
+        argument.node.elementType == CrystalTypes.BARE_ARGUMENT &&
+            argumentList.node.elementType == CrystalTypes.BARE_ARGUMENT_LIST &&
+            command.node.elementType == CrystalTypes.BARE_COMMAND_EXPRESSION
+    return if (isMemberArgument) command.node.findChildByType(CrystalTypes.CONSTANT)?.text else null
+}
