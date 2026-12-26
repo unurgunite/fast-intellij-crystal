@@ -105,6 +105,16 @@
 ]]></description>
 
     <change-notes><![CDATA[
+<h3>1.10.0</h3>
+<ul>
+  <li><b>The parser accepts valid constructs the inspections flagged</b> — named-argument keys and spacing, bare-call argument shapes, ternary and postfix expressions, macro interpolation in names and type paths, heredoc bodies inside lists, percent-literal escapes, keyword-named identifiers and macro-body blocks</li>
+  <li><b>Included modules supply constructors</b> — an <code>initialize</code> declared in a generic module included by a class is used when checking constructor arguments</li>
+  <li><b>An unresolved call operand is not typed as its receiver</b> — <code>recv.try(&amp;.to_s) || raise</code> is no longer typed as the receiver, so the <code>||</code> branch is checked against its real type</li>
+  <li><b>Index reads are typed by receiver shape</b> — <code>String[int]</code> is <code>Char</code>, while a slice of a <code>String</code> or an <code>Array</code> keeps its collection type; a <code>NamedTuple</code> alias is expanded before indexing</li>
+  <li><b>A resolved class does not borrow a foreign <code>initialize</code></b> — a same-named class in another namespace no longer supplies constructor parameters</li>
+  <li><b>Spaced array arguments after dot calls are parsed</b> — <code>Holder.new [1, 2]</code> is a call with an array argument, not an index on the method</li>
+  <li><b>Navigation finds <code>require</code> paths ending in <code>.cr</code> and enum members</b> — <code>require "./file.cr"</code> resolves, and enum constants resolve both bare (<code>when ReadOnly</code>) and qualified (<code>Purity::Pure</code>)</li>
+</ul>
 <h3>1.9.0</h3>
 <ul>
   <li><b>A binary operator after a dot call is read as an operator</b> — <code>recv.a - other.b</code> no longer swallows the rest of the call as arguments; a glued <code>recv.method -x</code> needs parentheses</li>
