@@ -18,7 +18,10 @@ internal object CrystalIndexedTypeResolver {
     fun resolve(expr: PsiElement): CrystalExpressionTypeResolver.ResolvedType? {
         val children = expr.node?.getChildren(null) ?: return null
         if (!isIndexShape(children)) return null
-        val receiverType = CrystalExpressionTypeResolver.resolveType(children[0].psi)?.typeName ?: return null
+        val rawReceiverType = CrystalExpressionTypeResolver.resolveType(children[0].psi)?.typeName ?: return null
+        // An alias to a NamedTuple/Tuple (`alias Entry = NamedTuple(...)`) is
+        // only a name until expanded, and a name has no index element type.
+        val receiverType = CrystalAliasLookup.expandInType(rawReceiverType, expr)
         return CrystalCollectionTypeResolver.indexedElementType(receiverType, indexTextOf(children))
     }
 
