@@ -11,6 +11,12 @@ public interface CrystalArgumentList extends PsiElement {
   List<CrystalArgument> getArgumentList();
 
   @NotNull
+  List<CrystalHeredocDeferredBody> getHeredocDeferredBodyList();
+
+  @NotNull
   List<CrystalMacroControl> getMacroControlList();
+
+  @NotNull
+  List<CrystalMacroInterpolation> getMacroInterpolationList();
 
 }

@@ -303,7 +303,7 @@ record_field ::= (IDENTIFIER | keyword_as_record_field) [COLON type_reference] [
 // reserved word — so listed keywords cover the reserved ones; other names
 // arrive as IDENTIFIER).
 private keyword_as_record_field ::= WHEN | TYPE | IN | OUT | AS | OF | SELF | NEXT | CLASS | LIB | FUN | END | DO | IF | THEN | ELSE | MACRO
-                                  | ABSTRACT | ALIAS | ASM | BEGIN | BREAK | CASE | DEF | ELSIF | ENSURE | ENUM | EXTEND | FALSE | FOR | FORALL | INCLUDE | IS_A | MODULE | NIL | NIL_QUESTION | OFFSETOF | POINTEROF | PRIVATE | PROTECTED | REQUIRE | RESCUE | RESPONDS_TO | RETURN | SELECT | SIZEOF | STRUCT | SUPER | TRUE | TYPEOF | UNINITIALIZED | UNION | UNLESS | UNTIL | VERBATIM | WHILE | WITH | YIELD | PREVIOUS_DEF | INSTANCE_SIZEOF
+                                  | ABSTRACT | ALIAS | ASM | BEGIN | BREAK | CASE | DEF | ELSIF | ENSURE | ENUM | EXTEND | FALSE | FOR | FORALL | INCLUDE | IS_A | MODULE | NIL | NIL_QUESTION | OFFSETOF | POINTEROF | PRIVATE | PROTECTED | RECORD | REQUIRE | RESCUE | RESPONDS_TO | RETURN | SELECT | SIZEOF | STRUCT | SUPER | TRUE | TYPEOF | UNINITIALIZED | UNION | UNLESS | UNTIL | VERBATIM | WHILE | WITH | YIELD | PREVIOUS_DEF | INSTANCE_SIZEOF
 
 annotation_definition ::= ANNOTATION type_name (NEWLINE | SEMICOLON)* END {pin=1}
 
@@ -630,7 +630,7 @@ private macro_escaped_interpolation ::= MACRO_INTERPOLATION_BEGIN (macro_control
 // controls; keep macro bodies token-flat like everything else here).
 private macro_percent_literal ::= PERCENT_LITERAL_BEGIN macro_percent_content* PERCENT_LITERAL_END
                                 | PERCENT_SYMBOL_BEGIN macro_percent_symbol_content* PERCENT_SYMBOL_END
-private macro_percent_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
+private macro_percent_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
 private macro_percent_symbol_content ::= SYMBOL_LITERAL | NEWLINE
 
 private macro_control_token ::= IDENTIFIER | CONSTANT | INSTANCE_VAR | CLASS_VAR
@@ -689,8 +689,8 @@ private parameter_item ::= bare_splat_separator | DOTDOTDOT | parameter | macro_
 // the grammar is context-insensitive and must accept all macro-branch texts
 // (same precedent as `fun {{...}}` names, see docs/reports/wave-9-grammar.md). Harmless leniency.
 
-private param_prefix ::= annotation_usage
-                       | macro_control
+private param_prefix ::= annotation_usage NLS
+                       | macro_control NLS
                        | OUT
 
 // Parameter name: a plain identifier or a keyword the real compiler accepts as
@@ -706,6 +706,8 @@ private param_name ::= IDENTIFIER | keyword_as_record_field
 // FIRST alternative with no param_prefix*: the greedy prefix star would eat OUT
 // and leave COLON dangling with no backtrack. Fails fast on `out x : T`
 // (COLON absent → fall through to prefix+name alternatives). No pin: no commit.
+private param_destructure ::= LPAREN NLS (param_destructure | IDENTIFIER) (NLS COMMA NLS (param_destructure | IDENTIFIER))* NLS RPAREN
+
 parameter ::= OUT COLON type_reference [ASSIGN expression]
             // Bodyless self type (`def initialize(source, &@on_call : Crystal::Call, self ->)`
             // — a visitor whose block receives the visitor itself). `self` is a
@@ -738,7 +740,7 @@ parameter ::= OUT COLON type_reference [ASSIGN expression]
             | param_prefix* AMPERSAND class_var_access [COLON type_reference]
             | param_prefix* AMPERSAND COLON type_union (COMMA type_union)* ARROW [type_union]
             | param_prefix* AMPERSAND [COLON type_reference]
-            | param_prefix* LPAREN IDENTIFIER (COMMA IDENTIFIER)* RPAREN
+            | param_prefix* param_destructure
             | param_prefix* type_reference {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalParameterMixin"
 }
@@ -760,7 +762,7 @@ property_macro ::= property_macro_name (bare_property_arg (COMMA NLS bare_proper
 
 private property_macro_name ::= "getter?" | "getter" | "setter?" | "setter" | "property?" | "property" | "class_getter?" | "class_getter" | "class_setter?" | "class_setter" | "class_property?" | "class_property"
 
-private bare_property_arg ::= [LPAREN] (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL) [COLON type_reference] [RPAREN] [ASSIGN expression]
+private bare_property_arg ::= [LPAREN] (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL | macro_interpolation) [COLON type_reference] [RPAREN] [ASSIGN expression]
 
 property_declaration ::= (instance_var_access | class_var_access | IDENTIFIER | SELF DOT IDENTIFIER) COLON type_reference [ASSIGN expression]
 
@@ -798,10 +800,12 @@ statement ::= !WHEN (if_statement
             | next_statement
             | yield_statement
             | with_yield_statement
+            | require_statement
             | include_statement
             | extend_statement
             | multi_assignment
             | property_declaration
+            | &(property_macro_name (IDENTIFIER | keyword_as_record_field | NEXT | SYMBOL_LITERAL | LPAREN | macro_interpolation)) property_macro
             | assignment
             | constant_assignment
             | macro_control
@@ -832,7 +836,7 @@ until_statement ::= UNTIL condition then_clause statement_list END {pin=1}
 
 condition ::= condition_assignment | expression
 
-private condition_assignment ::= variable ASSIGN NLS expression
+private condition_assignment ::= variable ASSIGN NLS (dot_space_statement | expression)
 
 for_statement ::= FOR IDENTIFIER (COMMA IDENTIFIER)* IN expression then_clause for_body END {pin=1}
 
@@ -930,7 +934,7 @@ break_expression ::= BREAK assignment (COMMA NLS expression)*
 next_expression ::= NEXT assignment (COMMA NLS expression)*
                   | NEXT expression? (COMMA NLS expression)*
 
-yield_statement ::= YIELD [LPAREN argument_list_macro RPAREN | bare_argument_list] [postfix_modifier] {pin=1}
+yield_statement ::= YIELD [LPAREN argument_list_macro RPAREN | bare_argument_list] [(OR_OR | AND_AND) NLS expression] [postfix_modifier] {pin=1}
 // `yield` whose paren args contain a macro-generated tuple `{% for %}` body
 // (`yield({elem, {% for %} other_elem{{i}}, {% end %}})` — enumerable.cr
 // `zip`): the flat macro controls break argument_list's `argument (COMMA
@@ -944,7 +948,7 @@ yield_statement ::= YIELD [LPAREN argument_list_macro RPAREN | bare_argument_lis
 // (trailing real args + `)`), so `yield({% for %}a,{% end %}b, c)` works.
 private argument_list_macro ::= &MACRO_CONTROL_BEGIN (macro_control | argument | macro_control_token | COMMA | NEWLINE)+
 
-yield_expression ::= YIELD [LPAREN NLS argument_list NLS RPAREN | expression (COMMA NLS expression)*] {pin=1}
+yield_expression ::= YIELD [LPAREN NLS argument_list NLS RPAREN | !(IF | UNLESS | WHILE | UNTIL | RESCUE) expression (COMMA NLS expression)*] [(OR_OR | AND_AND) NLS expression] [postfix_modifier] {pin=1}
 
 with_yield_statement ::= WITH expression YIELD {pin=1}
 
@@ -965,8 +969,8 @@ with_yield_statement ::= WITH expression YIELD {pin=1}
 // NOTE: folded into `assignment` (not a separate statement alternative) so the
 // generated CrystalAssignment PSI keeps its shape (inspections read
 // CrystalStatement.assignment).
-assignment ::= assignable_head DOT (IDENTIFIER | CONSTANT | keyword_as_method | INSTANCE_VAR | CLASS_VAR) (dot_call_access | namespace_access)* assign_op NLS? (assignment | expression) [postfix_modifier]
-             | assignable_call assign_op NLS? (assignment | expression) [postfix_modifier]
+assignment ::= assignable_head DOT (IDENTIFIER | CONSTANT | keyword_as_method | INSTANCE_VAR | CLASS_VAR) (dot_call_access | namespace_access)* assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier]
+             | assignable_call assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier]
              // Grouped-postfix receiver (`(stack - size).as(Int32*).value = type_id`
              // — instructions.cr `code:` hash entry): grouped_expression IS in
              // postfix_expression's primary tower, but the plain assignable
@@ -977,12 +981,13 @@ assignment ::= assignable_head DOT (IDENTIFIER | CONSTANT | keyword_as_method | 
              // the shared chained form (DOT name + more DOTs + assign_op) so
              // `(a).b.c = v` chains work too. NOTE: optional trailing [block]
              // is NOT here — `foo.bar do end = x` is nonsense.
-             | grouped_expression (dot_call_access | namespace_access)+ assign_op NLS? (assignment | expression) [postfix_modifier]
-             | variable assign_op NLS? (assignment | expression) [postfix_modifier] {pin=2
+             | grouped_expression (dot_call_access | namespace_access)+ assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier]
+             | variable assign_op NLS? (assignment | dot_space_statement | expression) [postfix_modifier] {pin=2
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalAssignmentMixin"
 }
 
-private assignable_call ::= (SELF | instance_var_access | class_var_access | GLOBAL_VAR | CONSTANT | IDENTIFIER | OUT) (dot_call_access | namespace_access | LBRACKET NLS [range_argument_list] RBRACKET [QUESTION])+
+private assignable_call ::= CONSTANT (dot_call_access | namespace_access | LBRACKET NLS [range_argument_list] RBRACKET [QUESTION])+
+                          | (SELF | instance_var_access | class_var_access | GLOBAL_VAR | IDENTIFIER | OUT) (dot_call_access | LBRACKET NLS [range_argument_list] RBRACKET [QUESTION])+
 
 // Receiver + at most ONE suffix group, and that group must NOT be a DOT-call
 // with its own args tail (see `assignment` chained form above): `.x_ptr` in
@@ -1011,8 +1016,8 @@ multi_assign_target ::= macro_interpolation
 
 private multi_assign_values ::= expression (COMMA expression)*
 
-constant_assignment ::= CONSTANT ASSIGN NLS expression [postfix_modifier] {
-  pin=2
+constant_assignment ::= CONSTANT [COLON type_reference] ASSIGN NLS expression [postfix_modifier] {
+  pin=3
   stubClass="io.github.unurgunite.crystal.stubs.CrystalConstantAssignmentStub"
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalStubbedConstantAssignmentImpl"
   implements="io.github.unurgunite.crystal.psi.CrystalNamedElement"
@@ -1040,7 +1045,7 @@ private assign_op ::= ASSIGN | PLUS_ASSIGN | MINUS_ASSIGN | STAR_ASSIGN | SLASH_
 // NLS around the tail tokens: the `:` branch may start on the next line
 // (`? from + X\n : (...) ? ...` — range/bsearch.cr:52), same NLS discipline
 // as every other binary operator in this tower (OR_OR NLS, EQ NLS, ...).
-expression ::= or_expression [QUESTION NLS expression NLS COLON NLS expression]
+expression ::= or_expression [QUESTION NLS (assignment | expression | bare_command_expression) NLS COLON NLS (assignment | expression | bare_command_expression) &(RPAREN | COMMA | NEWLINE | SEMICOLON | RBRACKET | RBRACE | END | DO | IF | UNLESS | WHILE | UNTIL | RESCUE | THEN | ELSE | ELSIF | MACRO_INTERPOLATION_END | STRING_INTERPOLATION_END | endOfFile)]
 
 private or_expression ::= and_expression (OR_OR NLS and_expression)*
 
@@ -1200,7 +1205,7 @@ dot_call_access ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference NLS 
                   // whitespace-blind, so this also turns the rarer glued
                   // `recv.method -x` into subtraction: parenthesise it
                   // (`recv.method(-x)`) — same tradeoff as bare_command_expression.
-                  | DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
+                  | DOT !(INSTANCE_VAR | CLASS_VAR) (interpolated_method_segment | IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | BANG) [call_args | !LBRACE !DOT !binary_op_lookahead !(YIELD !LPAREN) &spacedBracket bare_argument_list [QUESTION] | !LBRACE !LBRACKET !DOT !binary_op_lookahead !(YIELD !LPAREN) bare_argument_list [QUESTION]] [block]
                   // Operator DOT-call (`(seconds).*(100).trunc./(100)` — mosquito
                   // executor.cr): dot-form operator with paren args. Same PSI
                   // class (alternative, not a separate rule — a separate rule
@@ -1232,12 +1237,20 @@ dot_call_access ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference NLS 
 // arity tooling ignores the new node type — one call site in stdlib).
 // The args reuse bare_space_args (REAL bare_argument_list node, same
 // duplicate-getter discipline as bare_command_space_first).
-dot_space_statement ::= variable_reference DOT (IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation) bare_space_args [block]
+private dot_space_receiver ::= (variable_reference | instance_var_access | class_var_access | namespace_access) (DOT (IDENTIFIER | CONSTANT | keyword_as_method | macro_interpolation | INSTANCE_VAR | CLASS_VAR) | namespace_access)+
+
+dot_space_statement ::= dot_space_receiver bare_space_args [block]
 // Macro-suffixed method segment (`LibLLVM.build_{{name}}2(...)` — llvm/builder.cr):
 // IDENTIFIER + interpolation + optional trailing segment. PEG first (longer than
 // bare IDENTIFIER); fails fast when no `{{` follows the identifier.
 // External rule: the current `{{` must touch the previous token.
 external gluedInterpolation ::= parseGluedInterpolation
+external gluedColon ::= parseGluedColon
+external endOfFile ::= parseEndOfFile
+
+// A `[` after a dot-call method is an index when glued (`foo.bar[0]`) and a
+// space-first array argument when separated by whitespace (`Foo.new [1, 2]`).
+external spacedBracket ::= parseSpacedBracket
 
 // The interpolation must be GLUED to the name: Crystal splices a macro name only
 // when the tokens touch (`build_{{name}}2`). A spaced `{{...}}` is an ordinary
@@ -1263,7 +1276,7 @@ private interpolated_method_segment ::= IDENTIFIER gluedInterpolation macro_inte
 // The segment may be macro-generated (`Severity::{{severity}}` — at runtime a real
 // constant); the mixin returns null without a CONSTANT child, so resolution degrades
 // gracefully instead of failing the parse.
-namespace_access ::= DOUBLE_COLON (CONSTANT | macro_interpolation) {
+namespace_access ::= DOUBLE_COLON (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?) {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalNamespaceAccessMixin"
 }
 
@@ -1319,15 +1332,15 @@ private primary_expression ::= grouped_expression
                              // ahead of `namespace_access` only for the `?` form.
                              // (A general type-as-value arm here broke 5
                              // resolution tests — do not widen it.)
-                             | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE)
+                             | (CONSTANT | namespace_access) (DOUBLE_COLON CONSTANT | namespace_access)* (type_arguments | named_tuple_type_args)? QUESTION &(RPAREN | COMMA | NEWLINE | DO | SEMICOLON | LBRACE | RBRACE | RBRACKET)
                              // Typed brace literal in positional value position:
                              // `Type{"k" => v}` has no named-argument colon in
                              // front of it. Only `{`-shaped literals belong here:
                              // the compiler reads `Type[...]` as an index call,
                              // so allowing `array_literal` stole `ENV["K"]?`.
                              | named_type_brace (hash_literal | tuple_literal) postfix_op*
-                             | namespace_access
                              | method_call_expression
+                             | namespace_access
                              | bare_command_expression
                              | implicit_object_call
                              | literal
@@ -1347,8 +1360,12 @@ private primary_expression ::= grouped_expression
                              | macro_control
                              | if_statement
                              | unless_statement
+                             | while_statement
+                             | until_statement
+                             | select_statement
                              | case_statement
                              | begin_statement
+                             | escaped_macro_statement
                              | return_expression
                              | break_expression
                              | next_expression
@@ -1432,19 +1449,14 @@ private index_assign_suffix ::= [QUESTION] assign_op NLS? (assignment | expressi
 // `block` arm never ran. `!LBRACE` on the bare list defers to `block`; the
 // trailing `[block]` is kept so `expect_raises A, "m" do ... end` still
 // attaches its do-block.
-bare_command_expression ::= [DOUBLE_COLON] (IDENTIFIER | SELECT | UNION) !COLON !LPAREN !DOT !LBRACKET !binary_op_lookahead !bare_assign_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
-                          | [DOUBLE_COLON] CONSTANT !COLON !LPAREN !DOT !(DOUBLE_COLON (CONSTANT | macro_interpolation) qualified_path_rest (LPAREN | DOT | QUESTION | COMMA)) !LBRACKET !binary_op_lookahead !bare_assign_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
-                          | (SUPER | PREVIOUS_DEF) !LPAREN !bare_assign_lookahead (!LBRACE bare_argument_list [block] | block) [postfix_modifier]
-                          | macro_callee_call [block] [postfix_modifier] {
+bare_command_expression ::= [DOUBLE_COLON] (IDENTIFIER | SELECT | UNION) !COLON !LPAREN !DOT !LBRACKET !binary_op_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
+                          | [DOUBLE_COLON] CONSTANT !COLON !LPAREN !DOT !(DOUBLE_COLON (CONSTANT | macro_interpolation) qualified_path_rest (LPAREN | DOT | QUESTION | COMMA)) !LBRACKET !binary_op_lookahead !(YIELD !LPAREN) (!LBRACE bare_argument_list [block] | block) [(OR_OR | AND_AND) NLS expression] [postfix_modifier]
+                          | (SUPER | PREVIOUS_DEF) !LPAREN (!LBRACE bare_argument_list [block] | block) [postfix_modifier]
+                          // The block lives in macro_callee_call (block-only arm):
+                          // a second [block] here would duplicate the slot.
+                          | macro_callee_call [postfix_modifier] {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalMethodCallExpressionMixin"
 }
-
-// A bare command (shell-style `cp a b`) never contains a top-level `=` assignment among its
-// arguments; method-call macros like `property name : Type = default` / `getter foo = bar` do.
-// Exclude the bare-command interpretation when such an `=` is present so def-macro calls win.
-// `&.` shorthand calls (`&.to_s`, `&.==(2)`, `&.foo 1, 2`) also take bare-style trailing
-// arguments (`each &.to_www_form builder, name`), so the callee tolerates them.
-private bare_assign_lookahead ::= &( (!ASSIGN !NEWLINE ANY_TOKEN)* ASSIGN )
 
 // Space-first bare call: `foo (1), 2`, `foo [1], [2]`, `new [name], global`.
 // STATEMENT LEVEL ONLY (referenced solely from `statement`): at expression
@@ -1482,7 +1494,7 @@ bare_command_space_first ::= [DOUBLE_COLON] (IDENTIFIER | CONSTANT | SELECT | UN
 // `foo (x)[a, b]` (index, no tail comma) still fails the lookahead because
 // the postfix alternative atomically consumes `[a, b]` and the COMMA then
 // mismatches (PEG backtracks the star to empty, COMMA mismatches `[`).
-private bare_space_args ::= &((grouped_expression | array_literal) bare_postfix_op* COMMA) bare_argument_list
+private bare_space_args ::= &((grouped_expression | array_literal) bare_postfix_op* (COMMA | DO | LBRACE)) bare_argument_list
 
 // Space-paren DOT-call (`builder.icmp (a ? b : c), p1, p2` — primitives.cr):
 // a DOT-call whose paren args are SPACE-separated from the callee and hold
@@ -1500,7 +1512,7 @@ private bare_space_args ::= &((grouped_expression | array_literal) bare_postfix_
 // pairs on DOT_CALL_ACCESS that break javac — verified 2026-09-15 twice.)
 
 method_call_expression ::= type_path call_args [block]
-                         | [DOUBLE_COLON] (IDENTIFIER | CONSTANT | SELECT | RESPONDS_TO | IS_A | NIL_QUESTION) call_args [block]
+                         | [DOUBLE_COLON] (IDENTIFIER | CONSTANT | SELECT | UNION | RESPONDS_TO | IS_A | NIL_QUESTION) call_args [block]
                          | (IDENTIFIER | CONSTANT) block
                          | (SUPER | PREVIOUS_DEF) call_args [block]
                          | (SUPER | PREVIOUS_DEF) bare_argument_list
@@ -1592,7 +1604,7 @@ implicit_object_call ::= DOT (AS | AS_QUESTION | IS_A) LPAREN NLS type_reference
 call_args ::= LPAREN NLS argument_list NLS heredoc_deferred_body* NLS RPAREN
             | LPAREN NLS heredoc_deferred_body* NLS RPAREN
 
-argument_list ::= (macro_arg_splice | argument | macro_control) (NLS COMMA NLS (macro_arg_splice | argument | macro_control))* [NLS COMMA]
+argument_list ::= (macro_arg_splice | argument | macro_control) (NLS COMMA NLS heredoc_deferred_body* NLS (macro_arg_splice | argument | macro_control) | NLS heredoc_deferred_body | NLS &(MACRO_INTERPOLATION_BEGIN) (argument | macro_interpolation | macro_control))* [NLS COMMA]
 
 argument ::= STAR expression
            | SPLAT expression
@@ -1618,7 +1630,7 @@ argument ::= STAR expression
 // Transparent (private): control-free lists commit through `argument` exactly
 // as before (goldens confirm zero shape change). `+` (not `*`) keeps lone
 // `{% if x %}` controls on the plain macro_control alternative.
-private macro_arg_splice ::= macro_control (NLS (argument | macro_control))+
+private macro_arg_splice ::= macro_control (NLS (argument | macro_control | macro_interpolation))+
 
 // `{% for %}` / `{% if %}` generating whole arguments inside call args
 // (`call(*args, {% for i in 0...n %} arg{{i}}, {% end %})` — proc.cr): the loop
@@ -1664,7 +1676,7 @@ private assign_argument ::= variable assign_op NLS? expression {pin=2}
 // `HTTP::Headers` as a namespace value and orphans the `{...}` with no
 // backtrack (`... expected, got '{'`). A `{`-led named value commits to the
 // brace value FIRST (fail-fast: a lone CONSTANT without `{` never enters).
-private named_argument ::= (macro_interpolation | IDENTIFIER | keyword_as_record_field) COLON NLS? (macro_arg_splice | macro_control | named_brace_value | named_tuple_type_value | decl_type_value | expression) {pin=2}
+private named_argument ::= (macro_interpolation | IDENTIFIER | keyword_as_record_field | string_expression) (gluedColon | (COLON &(CONSTANT | DOUBLE_COLON | SELF | TYPEOF | LPAREN | LBRACE | macro_interpolation))) NLS? (macro_arg_splice | macro_control | named_brace_value | named_tuple_type_value | decl_type_value | expression) {pin=2}
 
 // Brace-led named value: `Type{...}` (type path + hash/tuple literal —
 // `HTTP::Headers{"Content-Type" => "application/json"}`) or a bare
@@ -1754,7 +1766,7 @@ private decl_complex_scan ::= &((IDENTIFIER | CONSTANT | DOUBLE_COLON | DOT | LB
 // Bare (parenthesis-free) arguments — used for calls like: describe App5 do ... end
 // Arguments may continue on following lines after a comma (`printf "%s",\n  a` —
 // real call sites); each continuation line holds one more argument.
-bare_argument_list ::= bare_argument (COMMA NLS bare_argument)*
+bare_argument_list ::= bare_argument (NLS COMMA NLS bare_argument | NLS macro_control)*
 
 bare_argument ::= named_bare_argument
                 | STAR bare_expression
@@ -1766,6 +1778,12 @@ bare_argument ::= named_bare_argument
                 // prefix form — bare_expression would otherwise consume lone `out`
                 // (OUT is in variable_reference) and orphan `x` with no backtrack.
                  | OUT (IDENTIFIER | instance_var_access)
+                 | and_assign_argument
+                 | assign_argument
+                 // Typed brace literal (`::HTTP::Headers{"k" => v}`): must win
+                 // over the leading-`::` path arm whose LBRACE terminator would
+                 // stop before the brace and orphan the hash/tuple as a statement.
+                 | named_type_brace (hash_literal | tuple_literal) bare_postfix_op*
                  // Leading-`::` positional value (`it ::HTTP::Status do`,
                  // `foo ::A::B, x`): the bare tower has no leading-`::` primary
                  // (see the NOTE below), so it needs its own arm. Guarded by a
@@ -1813,7 +1831,7 @@ bare_argument ::= named_bare_argument
 // Without pin=2, the optional prefix would greedily consume
 // IDENTIFIER even when COLON doesn't follow, causing binary expressions like
 // x * scalar to be misparsed (x consumed, * scalar treated as unary star).
-private named_bare_argument ::= bare_arg_name COLON named_bare_value [ASSIGN bare_expression] {pin=2}
+private named_bare_argument ::= bare_arg_name (gluedColon | (COLON &(CONSTANT | DOUBLE_COLON | SELF | TYPEOF | LPAREN | LBRACE | macro_interpolation))) named_bare_value [ASSIGN (namespace_access bare_postfix_op* | bare_expression)] {pin=2}
 // Grouped-expression values (`code: (stack - size).as(X*).value = tid` —
 // instructions.cr): the `(` must commit before the bare-expression arm eats
 // `stack` and orphans the operator. NOT a separate named_bare_argument
@@ -1825,11 +1843,11 @@ private named_bare_argument ::= bare_arg_name COLON named_bare_value [ASSIGN bar
 // Control expressions as a named value (`skip: if skip.is_a?(Category) ...
 // else ... end` — lint visitors). The bare tower has no `if`, so the arm is
 // explicit; peg order keeps it after the narrower shapes.
- private named_bare_value ::= grouped_named_value | decl_bare_type_value | namespace_access bare_postfix_op* | if_statement | bare_expression
+ private named_bare_value ::= grouped_named_value | named_type_brace (hash_literal | tuple_literal) postfix_op* | decl_bare_type_value | namespace_access bare_postfix_op* | if_statement | bare_expression
 private grouped_named_value ::= grouped_expression bare_postfix_op*
 
 // Bare-call label: plain identifier or any non-reserved keyword usable as a label.
-private bare_arg_name ::= IDENTIFIER | keyword_as_record_field
+private bare_arg_name ::= IDENTIFIER | keyword_as_record_field | string_expression
 
 // Named-arg value: leading-`::` namespaces (`level: ::Socket::Protocol::TCP`)
 // are not valid `bare_expression` (the bare tower has no leading-`::` primary
@@ -1869,7 +1887,7 @@ private decl_bare_complex_scan ::= &((IDENTIFIER | CONSTANT | DOUBLE_COLON | DOT
 // This prevents the bare argument from eating the 'do' that belongs to the outer method call
 // Same single-alternative shape as `expression` (see above): the old
 // three-alternative form triple-parsed every bare expression node.
-private bare_expression ::= bare_or_expression [QUESTION NLS expression NLS COLON NLS expression]
+private bare_expression ::= bare_or_expression [QUESTION NLS (assignment | bare_expression) NLS COLON NLS (assignment | bare_expression) &(RPAREN | COMMA | NEWLINE | SEMICOLON | RBRACKET | RBRACE | END | DO | IF | UNLESS | WHILE | UNTIL | RESCUE | THEN | ELSE | ELSIF | MACRO_INTERPOLATION_END | STRING_INTERPOLATION_END | endOfFile)]
 
 private bare_or_expression ::= bare_and_expression (OR_OR NLS bare_and_expression)*
 
@@ -1924,14 +1942,15 @@ private bare_postfix_op ::= NLS DOT (AS | AS_QUESTION | IS_A) LPAREN type_refere
 // (`should be_within 0.00001, of: 42` — literal first arg; the old
 // IDENTIFIER-only guard made the outer call eat `be_within` as a variable and
 // orphan the comma).
-private bare_primary_expression ::= &(IDENTIFIER expression_start_lookahead (COMMA | COLON)) bare_command_expression
+private bare_primary_expression ::= &(IDENTIFIER bare_expression (COMMA | COLON)) bare_command_expression
                                   | grouped_expression
                                   | type_receiver_expression
                                   | macro_array_tail
                                   | array_literal
                                   | hash_literal
                                   | tuple_literal
-                                   | proc_literal
+                                  | named_type_brace (hash_literal | tuple_literal) postfix_op*
+                                  | proc_literal
                                   | bare_method_call_expression
                                   | implicit_object_call
                                   | regex_expression
@@ -1947,6 +1966,7 @@ private bare_primary_expression ::= &(IDENTIFIER expression_start_lookahead (COM
                                   | uninitialized_expression
                                   | asm_expression
                                   | macro_interpolation
+                                  | escaped_macro_statement
                                   | return_expression
                                   | break_expression
                                   | next_expression
@@ -1974,7 +1994,7 @@ private yield_paren_expression ::= YIELD LPAREN NLS argument_list NLS RPAREN
 private yield_bare_multiarg ::= YIELD &(bare_expression COMMA) bare_expression (COMMA NLS bare_expression)+
                                   | yield_expression
 
-bare_method_call_expression ::= [DOUBLE_COLON] (IDENTIFIER | CONSTANT | RESPONDS_TO | IS_A | NIL_QUESTION) call_args {
+bare_method_call_expression ::= [DOUBLE_COLON] (IDENTIFIER | CONSTANT | UNION | RESPONDS_TO | IS_A | NIL_QUESTION) call_args {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalBareMethodCallExpressionMixin"
 }
 
@@ -2033,11 +2053,13 @@ private literal ::= INTEGER_LITERAL
                   | heredoc_literal
                   | percent_literal
 
-string_expression ::= (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)+
+private interpolation_expression ::= (assignment | expression) [postfix_modifier]
 
-regex_expression ::= REGEX_BEGIN (REGEX_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* REGEX_END
+string_expression ::= (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)+
 
-command_expression ::= COMMAND_BEGIN (COMMAND_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* COMMAND_END
+regex_expression ::= REGEX_BEGIN (REGEX_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* REGEX_END
+
+command_expression ::= COMMAND_BEGIN (COMMAND_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* COMMAND_END
 
 // A heredoc used as the last call argument puts the closing bracket before the
 // body (`foo(<<-TXT)`), so START and the body are NOT contiguous: the lexer
@@ -2054,18 +2076,18 @@ command_expression ::= COMMAND_BEGIN (COMMAND_LITERAL | STRING_ESCAPE | STRING_I
 // another opener is still queued (`{<<-A, <<-B`), the tokens that follow belong
 // to that earlier heredoc, so the lexer marks this opener STACKED and it stays
 // an empty literal while both bodies are deferred to the enclosing list.
-heredoc_literal ::= HEREDOC_START (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* HEREDOC_END?
+heredoc_literal ::= HEREDOC_START (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* HEREDOC_END?
                   | HEREDOC_START_STACKED
-heredoc_deferred_body ::= (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)* HEREDOC_END
+heredoc_deferred_body ::= (HEREDOC_CONTENT | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)* HEREDOC_END
 
 percent_literal ::= PERCENT_LITERAL_BEGIN percent_literal_content* PERCENT_LITERAL_END
                   | PERCENT_SYMBOL_BEGIN percent_symbol_content* PERCENT_SYMBOL_END
 
-private percent_literal_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
+private percent_literal_content ::= STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END | SYMBOL_LITERAL | REGEX_LITERAL | COMMAND_LITERAL | NEWLINE
 
 private percent_symbol_content ::= SYMBOL_LITERAL | NEWLINE
 
-symbol_string_expression ::= SYMBOL_COLON (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN expression STRING_INTERPOLATION_END)+
+symbol_string_expression ::= SYMBOL_COLON (STRING_LITERAL | STRING_ESCAPE | STRING_INTERPOLATION_BEGIN interpolation_expression STRING_INTERPOLATION_END)+
 
 // `[] of T1, T2, ... -> Ret?`: the `of` argument is a multi-param PROC type
 // (`[] of Int32, ::Exception? ->` — at_exit_handlers.cr). Verified with real
@@ -2142,7 +2164,7 @@ hash_entry_list ::= &MACRO_CONTROL_BEGIN (!RBRACE (macro_control | hash_entry | 
                   // a consumed repetition — drops the whole list (goldens
                   // regress). With the guard the arm only fires when an entry
                   // really follows (or `{%`, via the second arm).
-                  | hash_entry ((NLS COMMA | NLS &hash_entry) NLS (hash_entry | macro_control) | NLS macro_control)* [NLS COMMA]
+                  | hash_entry ((NLS COMMA NLS heredoc_deferred_body* | NLS &hash_entry) NLS (hash_entry | macro_control) | NLS heredoc_deferred_body | NLS macro_control)* [NLS COMMA]
 
 // PEG LONGER-FIRST: the bracket_type_label alternative MUST precede the
 // expression-led one — both match `[value`, but only the label survives the
@@ -2194,7 +2216,7 @@ class_var_access ::= AT AT macro_interpolation | CLASS_VAR {
 // verified legal) joins variable_reference like UNION/TYPE. Only over-acceptance
 // is bare `puts out` (a real syntax error, unobserved in stdlib, harmless).
 // Assignment targets use `variable` (which also has OUT) via the assignment rules.
-variable_reference ::= GLOBAL_VAR | CONSTANT | IDENTIFIER macro_interpolation | IDENTIFIER | OF | WHEN | UNION | TYPE | OUT | SELF | IS_A | NIL_QUESTION | RESPONDS_TO | fresh_var {
+variable_reference ::= GLOBAL_VAR | CONSTANT | IDENTIFIER macro_interpolation | IDENTIFIER | OF | WHEN | UNION | TYPE | RECORD | OUT | SELF | IS_A | NIL_QUESTION | RESPONDS_TO | VERBATIM | fresh_var {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalVariableReferenceMixin"
 }
 
@@ -2208,11 +2230,12 @@ variable_reference ::= GLOBAL_VAR | CONSTANT | IDENTIFIER macro_interpolation | 
 // the guard the `- other` parses as a unary-minus bare arg and orphans the
 // binary shape (big_int.cr hash values). Legit `{{m}} path, ...` unaffected:
 // `path` is not an operator, guard passes.
-private macro_callee_call ::= macro_interpolation !binary_op_lookahead bare_argument_list
+private macro_callee_call ::= macro_interpolation !binary_op_lookahead (bare_argument_list [block] | block)
 
 // ==================== Type References ====================
 
-type_reference ::= type_union [ARROW [type_union]]
+type_reference ::= type_union (COMMA NLS type_union)+ ARROW [type_union]
+                 | type_union [ARROW [type_union]]
                  | ARROW [type_union]
 
 private type_union ::= type_single (PIPE NLS type_single)*
@@ -2237,7 +2260,7 @@ private type_single ::= STAR type_path [type_arguments] [QUESTION]
                       | macro_interpolation [QUESTION]
                       | IDENTIFIER
 
-type_path ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation) (DOUBLE_COLON (CONSTANT | macro_interpolation))* {
+type_path ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?) (DOUBLE_COLON (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?))* {
   mixin="io.github.unurgunite.crystal.psi.impl.CrystalTypePathMixin"
 }
 
@@ -2265,7 +2288,7 @@ private type_parameter_item ::= [STAR] CONSTANT [ASSIGN type_reference]
 
 // A leading `::` re-opens the top level (`class ::HTTP::Server::Response`,
 // `lib ::LibC`) and is legal on every type definition header.
-private type_name ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation) (DOUBLE_COLON (CONSTANT | macro_interpolation))*
+private type_name ::= [DOUBLE_COLON] (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?) (DOUBLE_COLON (CONSTANT | macro_interpolation (IDENTIFIER | CONSTANT)?))*
 
 // ==================== Typeof / Sizeof ====================
 
@@ -2330,7 +2353,7 @@ private asm_option_list ::= string_expression (NLS COMMA NLS string_expression)*
 // safe here (unlike `!`/`&` before composites). LAST in items (plain
 // elements commit first — zero shape change when macro-free).
 // Flat (no wrapper — the duplicate-getter trap).
-expression_list ::= (assignment | expression | macro_control) ((NLS COMMA NLS !MACRO_CONTROL_BEGIN (assignment | expression)) | ([NLS COMMA] NLS macro_control [NLS (assignment | expression)]))* [NLS COMMA]
+expression_list ::= (assignment | expression | macro_control) ((NLS COMMA NLS heredoc_deferred_body* NLS !MACRO_CONTROL_BEGIN (assignment | expression)) | ([NLS COMMA] NLS macro_control [NLS (assignment | expression)]))* [NLS COMMA]
 
 // ==================== Helper Rules ====================
 

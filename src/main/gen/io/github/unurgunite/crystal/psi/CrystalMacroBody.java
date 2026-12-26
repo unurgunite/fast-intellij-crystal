@@ -8,6 +8,9 @@ import com.intellij.psi.PsiElement;
 public interface CrystalMacroBody extends PsiElement {
 
   @NotNull
+  List<CrystalAssignment> getAssignmentList();
+
+  @NotNull
   List<CrystalBareCommandExpression> getBareCommandExpressionList();
 
   @NotNull
@@ -18,5 +21,8 @@ public interface CrystalMacroBody extends PsiElement {
 
   @NotNull
   List<CrystalMacroInterpolation> getMacroInterpolationList();
+
+  @NotNull
+  List<CrystalPostfixModifier> getPostfixModifierList();
 
 }

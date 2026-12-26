@@ -47,7 +47,13 @@ public interface CrystalBareArgument extends PsiElement {
   List<CrystalDotCallAccess> getDotCallAccessList();
 
   @NotNull
+  List<CrystalEscapedMacroStatement> getEscapedMacroStatementList();
+
+  @NotNull
   List<CrystalExpression> getExpressionList();
+
+  @Nullable
+  CrystalFreshVar getFreshVar();
 
   @NotNull
   List<CrystalGroupedExpression> getGroupedExpressionList();
@@ -107,6 +113,9 @@ public interface CrystalBareArgument extends PsiElement {
   List<CrystalReturnExpression> getReturnExpressionList();
 
   @NotNull
+  List<CrystalSelectStatement> getSelectStatementList();
+
+  @NotNull
   List<CrystalSizeofExpression> getSizeofExpressionList();
 
   @NotNull
@@ -137,7 +146,13 @@ public interface CrystalBareArgument extends PsiElement {
   List<CrystalUnlessStatement> getUnlessStatementList();
 
   @NotNull
+  List<CrystalUntilStatement> getUntilStatementList();
+
+  @NotNull
   List<CrystalVariableReference> getVariableReferenceList();
+
+  @NotNull
+  List<CrystalWhileStatement> getWhileStatementList();
 
   @NotNull
   List<CrystalYieldExpression> getYieldExpressionList();

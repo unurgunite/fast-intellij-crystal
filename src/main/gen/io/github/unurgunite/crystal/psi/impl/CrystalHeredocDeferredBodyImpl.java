@@ -29,8 +29,20 @@ public class CrystalHeredocDeferredBodyImpl extends ASTWrapperPsiElement impleme
 
   @Override
   @NotNull
+  public List<CrystalAssignment> getAssignmentList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalAssignment.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalExpression> getExpressionList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalExpression.class);
+  }
+
+  @Override
+  @NotNull
+  public List<CrystalPostfixModifier> getPostfixModifierList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalPostfixModifier.class);
   }
 
 }

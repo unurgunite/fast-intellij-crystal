@@ -2,6 +2,12 @@
 
 All notable changes to Fast Crystal for JetBrains IDEs will be documented in this file.
 
+## [1.10.0] — Unreleased
+
+### Fixed
+
+- **The parser accepts valid constructs the inspections flagged** — grammar and lexer fixes cover named-argument keys and spacing, bare-call argument shapes, ternary and postfix expressions, macro interpolation in names and type paths, heredoc bodies inside lists, percent-literal escapes, keyword-named identifiers and macro-body blocks, so argument-count, type-check and unused-variable inspections stop reporting false errors on real projects.
+
 ## [1.9.0] — Unreleased
 
 ### Fixed

@@ -107,8 +107,20 @@ public class CrystalBareArgumentImpl extends ASTWrapperPsiElement implements Cry
 
   @Override
   @NotNull
+  public List<CrystalEscapedMacroStatement> getEscapedMacroStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalEscapedMacroStatement.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalExpression> getExpressionList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalExpression.class);
+  }
+
+  @Override
+  @Nullable
+  public CrystalFreshVar getFreshVar() {
+    return PsiTreeUtil.getChildOfType(this, CrystalFreshVar.class);
   }
 
   @Override
@@ -227,6 +239,12 @@ public class CrystalBareArgumentImpl extends ASTWrapperPsiElement implements Cry
 
   @Override
   @NotNull
+  public List<CrystalSelectStatement> getSelectStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalSelectStatement.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalSizeofExpression> getSizeofExpressionList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalSizeofExpression.class);
   }
@@ -287,8 +305,20 @@ public class CrystalBareArgumentImpl extends ASTWrapperPsiElement implements Cry
 
   @Override
   @NotNull
+  public List<CrystalUntilStatement> getUntilStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalUntilStatement.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalVariableReference> getVariableReferenceList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalVariableReference.class);
+  }
+
+  @Override
+  @NotNull
+  public List<CrystalWhileStatement> getWhileStatementList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalWhileStatement.class);
   }
 
   @Override

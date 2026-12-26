@@ -29,6 +29,12 @@ public class CrystalMacroBodyImpl extends ASTWrapperPsiElement implements Crysta
 
   @Override
   @NotNull
+  public List<CrystalAssignment> getAssignmentList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalAssignment.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalBareCommandExpression> getBareCommandExpressionList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalBareCommandExpression.class);
   }
@@ -49,6 +55,12 @@ public class CrystalMacroBodyImpl extends ASTWrapperPsiElement implements Crysta
   @NotNull
   public List<CrystalMacroInterpolation> getMacroInterpolationList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalMacroInterpolation.class);
+  }
+
+  @Override
+  @NotNull
+  public List<CrystalPostfixModifier> getPostfixModifierList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalPostfixModifier.class);
   }
 
 }

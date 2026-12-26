@@ -14,9 +14,18 @@ public interface CrystalDotSpaceStatement extends PsiElement {
   CrystalBlock getBlock();
 
   @Nullable
-  CrystalMacroInterpolation getMacroInterpolation();
+  CrystalClassVarAccess getClassVarAccess();
+
+  @Nullable
+  CrystalInstanceVarAccess getInstanceVarAccess();
 
   @NotNull
+  List<CrystalMacroInterpolation> getMacroInterpolationList();
+
+  @NotNull
+  List<CrystalNamespaceAccess> getNamespaceAccessList();
+
+  @Nullable
   CrystalVariableReference getVariableReference();
 
 }

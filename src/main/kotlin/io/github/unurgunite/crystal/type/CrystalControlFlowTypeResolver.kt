@@ -250,11 +250,17 @@ private fun findBinaryOperatorIndex(nodes: List<ASTNode>): Int? {
 private fun resolveOperandOf(nodes: List<ASTNode>): ResolvedType? {
     if (nodes.isEmpty()) return null
     if (nodes.size == 1) return resolveType(nodes[0].psi)
-    return resolveIndexAccessOf(nodes.toTypedArray())
-        ?: CrystalControlFlowTypeResolver.resolveOperatorType(nodes.toTypedArray())
-        ?: nodes.lastOrNull { it.elementType == CrystalTypes.DOT_CALL_ACCESS }?.psi?.let { resolveType(it) }
-        ?: resolveType(nodes.last().psi)
-        ?: resolveType(nodes.first().psi)
+    val composite =
+        resolveIndexAccessOf(nodes.toTypedArray())
+            ?: CrystalControlFlowTypeResolver.resolveOperatorType(nodes.toTypedArray())
+            ?: nodes.lastOrNull { it.elementType == CrystalTypes.DOT_CALL_ACCESS }?.psi?.let { resolveType(it) }
+    if (composite != null) return composite
+    // A call chain (`recv.method(block)`) whose return type is unknown: the
+    // receiver's type is not the call's type (`raw.try(&.to_s)` is not Int32?).
+    // Guessing it produced wrong "(got ...)" types (`x || raise` inherited
+    // the receiver type from the left operand).
+    if (nodes.any { it.elementType == CrystalTypes.DOT || it.elementType == CrystalTypes.DOT_CALL_ACCESS }) return null
+    return resolveType(nodes.last().psi) ?: resolveType(nodes.first().psi)
 }
 
 /**

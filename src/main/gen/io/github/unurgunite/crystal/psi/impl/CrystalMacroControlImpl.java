@@ -35,6 +35,12 @@ public class CrystalMacroControlImpl extends ASTWrapperPsiElement implements Cry
 
   @Override
   @NotNull
+  public List<CrystalAssignment> getAssignmentList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalAssignment.class);
+  }
+
+  @Override
+  @NotNull
   public List<CrystalConstantAssignment> getConstantAssignmentList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalConstantAssignment.class);
   }
@@ -103,6 +109,12 @@ public class CrystalMacroControlImpl extends ASTWrapperPsiElement implements Cry
   @NotNull
   public List<CrystalMacroInterpolation> getMacroInterpolationList() {
     return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalMacroInterpolation.class);
+  }
+
+  @Override
+  @NotNull
+  public List<CrystalPostfixModifier> getPostfixModifierList() {
+    return PsiTreeUtil.getChildrenOfTypeAsList(this, CrystalPostfixModifier.class);
   }
 
   @Override

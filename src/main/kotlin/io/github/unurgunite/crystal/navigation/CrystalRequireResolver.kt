@@ -25,7 +25,9 @@ object CrystalRequireResolver {
         requireStatement: CrystalRequireStatement,
         project: Project,
     ): List<PsiFile> {
-        val raw = extractPath(requireStatement) ?: return emptyList()
+        // Crystal accepts an explicit `.cr` suffix (`require "./foo.cr"`); strip
+        // it so candidate expansion does not look for `foo.cr.cr`.
+        val raw = extractPath(requireStatement)?.removeSuffix(".cr") ?: return emptyList()
         val psiManager = PsiManager.getInstance(project)
         val containingFile = requireStatement.containingFile
         val candidates = LinkedHashSet<com.intellij.openapi.vfs.VirtualFile>()

@@ -11,6 +11,9 @@ public interface CrystalMacroControl extends PsiElement {
   List<CrystalAnnotationUsage> getAnnotationUsageList();
 
   @NotNull
+  List<CrystalAssignment> getAssignmentList();
+
+  @NotNull
   List<CrystalConstantAssignment> getConstantAssignmentList();
 
   @NotNull
@@ -45,6 +48,9 @@ public interface CrystalMacroControl extends PsiElement {
 
   @NotNull
   List<CrystalMacroInterpolation> getMacroInterpolationList();
+
+  @NotNull
+  List<CrystalPostfixModifier> getPostfixModifierList();
 
   @NotNull
   List<CrystalTypeAliasLib> getTypeAliasLibList();
